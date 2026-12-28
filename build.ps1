@@ -21,7 +21,7 @@ if ($SdkDirectory) {
     $loader = Join-Path $SdkDirectory 'WebView2Loader.dll'
 } else {
     $package = Join-Path $root "packages\Microsoft.Web.WebView2.$version"
-    $core = Join-Path $package 'lib\net462\Microsoft.Web.WebView2.Core.dll'
+    $core = Join-Path $package 'lib\net45\Microsoft.Web.WebView2.Core.dll'
     $loader = Join-Path $package 'runtimes\win-x64\native\WebView2Loader.dll'
     if (!(Test-Path $core) -or !(Test-Path $loader)) {
         $archive = Join-Path $obj 'WebView2.zip'
