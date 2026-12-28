@@ -1,0 +1,26 @@
+name: TIN Engine lab for Windows
+on:
+  push:
+    paths:
+      - 'engine/**'
+      - '.github/workflows/tin-engine.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  engine:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Build standalone engine and verify
+        shell: powershell
+        run: .\engine\build.ps1 -Test
+      - name: Upload experimental executable
+        uses: actions/upload-artifact@v7
+        with:
+          name: TinEngine-0.1-Windows-x64
+          path: engine/bin/
+          if-no-files-found: error
