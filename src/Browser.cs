@@ -17,7 +17,8 @@ namespace BrowseTIN
         public bool MemoryTargetUnavailable;
         public DateTime HiddenAt;
         public DateTime RetryAt;
-        public int Transfers;
+        public int Transfers, SkippedThumbnails;
+        public bool CollectingHeap;
         public string Draft = "";
         public bool BackAvailable, ForwardAvailable;
         public ulong Navigation;
@@ -338,6 +339,7 @@ namespace BrowseTIN
             t.Controller = null;
             if (c != null) c.Close();
             t.Sleeping = t.Playing = t.Muted = t.Busy = false;
+            t.SkippedThumbnails=0;
             t.MemoryTargetLow=null;
             t.MemoryTargetUnavailable=false;
         }
@@ -445,6 +447,7 @@ namespace BrowseTIN
         {
             var w = t.Web;
             AttachFixture(w);
+            WireVideoMemory(t,w);
             w.Settings.AreHostObjectsAllowed = false;
             w.Settings.IsWebMessageEnabled = false;
             w.Settings.IsPasswordAutosaveEnabled = false;
@@ -468,6 +471,7 @@ namespace BrowseTIN
             w.NavigationStarting += delegate(object sender, CoreWebView2NavigationStartingEventArgs e) {
                 if (!Address.IsWeb(e.Uri)) { e.Cancel = true; return; }
                 t.Navigation=e.NavigationId;
+                t.SkippedThumbnails=0;
                 t.Busy = true;
                 t.Pending = e.Uri;
                 if (active == t) { SyncAddress(e.Uri); StartLoading(); }

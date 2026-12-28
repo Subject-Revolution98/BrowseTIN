@@ -6,7 +6,8 @@ using System.Windows.Forms;
 [assembly: AssemblyTitle("BrowseTIN 0.3.2beta2")]
 [assembly: AssemblyProduct("BrowseTIN")]
 [assembly: AssemblyVersion("0.3.2.0")]
-[assembly: AssemblyFileVersion("0.3.2.0")]
+[assembly: AssemblyFileVersion("0.3.2.2")]
+[assembly: AssemblyInformationalVersion("0.3.2beta2-r2")]
 
 namespace BrowseTIN
 {

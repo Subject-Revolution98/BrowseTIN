@@ -69,6 +69,16 @@ namespace BrowseTIN
             Check(!Browser.ShouldLowerMemoryTarget(one,one,true,false),"active normal default");
             Check(!Browser.ShouldLowerMemoryTarget(one,two,false,false),"memory saver off");
             Check(Browser.ShouldLowerMemoryTarget(one,one,true,true),"active low explicit opt-in");
+            const string watch="https://www.youtube.com/watch?v=sample";
+            var image=CoreWebView2WebResourceContext.Image;
+            Check(Browser.SkipVideoThumbnail(watch,"https://i.ytimg.com/vi/sample/hqdefault.jpg",image),"watch thumbnail skipped");
+            Check(Browser.SkipVideoThumbnail(watch,"https://i.ytimg.com/an_webp/sample/default.webp",image),"animated thumbnail skipped");
+            Check(!Browser.SkipVideoThumbnail("https://www.youtube.com/","https://i.ytimg.com/vi/sample/hqdefault.jpg",image),"homepage thumbnails preserved");
+            Check(!Browser.SkipVideoThumbnail("https://www.youtube.com.evil.test/watch","https://i.ytimg.com/vi/sample/hqdefault.jpg",image),"other sites preserved");
+            Check(!Browser.SkipVideoThumbnail(watch,"https://i.ytimg.com.evil.test/vi/sample/hqdefault.jpg",image),"other hosts preserved");
+            Check(!Browser.SkipVideoThumbnail(watch,"https://r1.googlevideo.com/videoplayback",CoreWebView2WebResourceContext.Media),"video preserved");
+            Check(!Browser.SkipVideoThumbnail(watch,"https://i.ytimg.com/vi/sample/hqdefault.jpg",CoreWebView2WebResourceContext.Media),"non-image requests preserved");
+            Check(!Browser.SkipVideoThumbnail(watch,"https://i.ytimg.com/sb/sample/storyboard.jpg",image),"seek previews preserved");
             one.Playing=true;
             Check(!Browser.ShouldLowerMemoryTarget(one,two,true,false),"background audio stays normal");
             one.Playing=false;
@@ -96,11 +106,11 @@ namespace BrowseTIN
             Check(!Browser.ReadyToSleep(one,null,now,15),"skip suspended tabs");
             File.WriteAllText(file,"{\"Engine\":\"Google\",\"KeepHistory\":true}");
             p=Preferences.Load(file);
-            Check(p.Animate && p.SleepSeconds==60 && !p.CustomImage && !p.LowMemoryActive,"compatible preferences");
-            p.SleepSeconds=15;p.Animate=false;p.LowMemoryActive=true;
+            Check(p.Animate && p.SleepSeconds==60 && !p.CustomImage && !p.LowMemoryActive && !p.LightVideo,"compatible preferences");
+            p.SleepSeconds=15;p.Animate=false;p.LowMemoryActive=true;p.LightVideo=true;
             p.Save(file);
             p=Preferences.Load(file);
-            Check(p.SleepSeconds==15 && !p.Animate && p.LowMemoryActive,"remember performance settings");
+            Check(p.SleepSeconds==15 && !p.Animate && p.LowMemoryActive && p.LightVideo,"remember performance settings");
         }
 
         [DllImport("winsqlite3.dll",CallingConvention=CallingConvention.Cdecl)] static extern int sqlite3_open16([MarshalAs(UnmanagedType.LPWStr)]string file,out IntPtr db);
@@ -623,11 +633,30 @@ namespace BrowseTIN
         partial void AttachFixture(CoreWebView2 web)
         {
             web.AddWebResourceRequestedFilter("https://browse-tin.invalid/*", CoreWebView2WebResourceContext.All);
+            web.AddWebResourceRequestedFilter("https://www.youtube.com/*",CoreWebView2WebResourceContext.All);
+            web.AddWebResourceRequestedFilter("https://i.ytimg.com/*",CoreWebView2WebResourceContext.Image);
             web.WebResourceRequested += delegate(object sender, CoreWebView2WebResourceRequestedEventArgs e) {
-                var bytes = System.Text.Encoding.UTF8.GetBytes("<!doctype html><title>Local test</title><h1>BrowseTIN</h1>");
-                e.Response = web.Environment.CreateWebResourceResponse(new MemoryStream(bytes),200,
-                    "OK","Content-Type: text/html; charset=utf-8\r\nCache-Control: no-store");
+                bool image=new Uri(e.Request.Uri).Host=="i.ytimg.com";
+                var bytes=System.Text.Encoding.UTF8.GetBytes(image?
+                    "<svg xmlns='http://www.w3.org/2000/svg' width='64' height='64'><rect width='64' height='64' fill='red'/></svg>":
+                    "<!doctype html><title>Local test</title><h1>BrowseTIN</h1>");
+                e.Response=web.Environment.CreateWebResourceResponse(new MemoryStream(bytes),200,"OK",
+                    (image?"Content-Type: image/svg+xml":"Content-Type: text/html; charset=utf-8")+"\r\nCache-Control: no-store");
             };
+        }
+
+        async Task<string> TestThumbnail(CoreWebView2 web,string suffix)
+        {
+            await web.ExecuteScriptAsync("window.thumbResult='pending';var im=new Image();im.onload=()=>window.thumbResult='loaded';"+
+                "im.onerror=()=>window.thumbResult='skipped';im.src='https://i.ytimg.com/vi/test/"+suffix+".svg';document.body.appendChild(im);");
+            var until=DateTime.UtcNow.AddSeconds(8);
+            string result;
+            do {
+                result=await web.ExecuteScriptAsync("window.thumbResult");
+                if (result!="\"pending\"") return result;
+                await Task.Delay(25);
+            } while(DateTime.UtcNow<until);
+            return result;
         }
 
         internal async Task<string> CheckEngine()
@@ -642,6 +671,8 @@ namespace BrowseTIN
             Checks.Check(active.Title=="Local test" && !active.Busy,"engine renders local HTML");
             Checks.Check(prefs.History.Count==1,"successful navigation in history");
             long cold=timer.ElapsedMilliseconds;
+            var reclaimed=await CollectPageHeap(active.Web);
+            Checks.Check(reclaimed.Length==2 && reclaimed[0]>0 && reclaimed[1]>0,"real renderer JS heap collection and measurement");
             var first = active;
             if (!first.MemoryTargetUnavailable)
             {
@@ -687,6 +718,17 @@ namespace BrowseTIN
             await ext.RemoveAsync();
             Checks.Check(!(await profile.GetBrowserExtensionsAsync()).Any(item=>item.Id==ext.Id),"remove extension");
             Checks.Check(color.Contains("17, 23, 37"),"extension applied: "+color);
+            Navigate("https://www.youtube.com/watch?v=browsetin-local-fixture");
+            var until=DateTime.UtcNow.AddSeconds(15);
+            while ((active.Busy || active.Title!="Local test") && DateTime.UtcNow<until) await Task.Delay(10);
+            Checks.Check(!active.Busy && active.Title=="Local test","synthetic watch page rendered");
+            prefs.LightVideo=false;
+            Checks.Check(await TestThumbnail(active.Web,"normal")=="\"loaded\"","normal thumbnail actually loads");
+            prefs.LightVideo=true;
+            Checks.Check(await TestThumbnail(active.Web,"light")=="\"skipped\"","light thumbnail actually skipped");
+            Checks.Check(active.SkippedThumbnails==1,"real skipped thumbnail counter");
+            prefs.LightVideo=false;
+            Checks.Check(await TestThumbnail(active.Web,"restored")=="\"loaded\"","thumbnail restored");
             prefs.PrepareNextPage=true;
             NewTab(null);
             Checks.Check(reserve!=null,"explicit preparation with sites open");

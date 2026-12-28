@@ -143,6 +143,7 @@ namespace BrowseTIN
             }
             if (prefs.LowMemoryActive && active.MemoryTargetUnavailable)
                 report+="\r\n"+L.T("Лимит памяти не поддерживается текущим Runtime.");
+            if (prefs.LightVideo) report+="\r\n"+L.T("Пропущено миниатюр YouTube")+"  ·  "+active.SkippedThumbnails;
             if (partial) report+=L.T("\r\nДоступны данные только части процессов WebView2.");
             var menu=MenuBox();
             foreach (string line in report.Split(new[]{"\r\n"},StringSplitOptions.None))
@@ -153,6 +154,8 @@ namespace BrowseTIN
             menu.Items.Add(new ToolStripSeparator());
             Option(menu,L.T("Экономия памяти активной вкладки (эксперимент)"),ToggleActiveMemoryTarget,
                 prefs.LowMemoryActive?"✓":"");
+            Option(menu,L.T("YouTube: облегчённый просмотр"),ToggleLightVideo,prefs.LightVideo?"✓":"");
+            Option(menu,L.T("Освободить JS-память вкладки"),active.Web!=null && !active.Busy && active.Transfers==0 && !active.CollectingHeap?(Action)ReclaimPageMemory:null);
             TopMenu(menu);
         }
 

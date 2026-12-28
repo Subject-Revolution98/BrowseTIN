@@ -12,3 +12,7 @@
 ## Публичная beta-ветка
 
 Сборку можно получить из артефакта успешного запуска GitHub Actions на ветке beta. Релиз и тег не создаются автоматически.
+
+### Memory revision 2
+- Optional lightweight YouTube watch pages skip image thumbnails, including animated thumbnails, not media, scripts or seek previews. Other sites and the YouTube homepage remain unchanged. Reload after changing the option.
+- Shift+Esc offers manual JS heap collection, with measured heap before and after; this is not overall RAM. Real YouTube playback/memory needs manual A/B testing at identical quality and elapsed time.

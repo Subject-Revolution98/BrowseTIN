@@ -53,3 +53,5 @@ Shift+Esc      Расход памяти интерфейса и сайтов
 
 Это тестовая версия без синхронизации и автообновления оболочки.
 Исполняемый файл не подписан сертификатом издателя.
+
+0.3.2beta2 / memory revision 2: Shift+Esc > YouTube lightweight viewing (opt-in; reload the video page). Skips recommendation thumbnails only, does not change playback quality. Reclaim tab JS memory requests garbage collection and reports JavaScript heap before/after, not total process RAM.

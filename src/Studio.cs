@@ -508,6 +508,9 @@ namespace BrowseTIN
                     b.UpdateMemoryTargets();
                 });
                 Hint(L.T("WebView2 может выгружать часть памяти на диск. Видео и прокрутка могут замедлиться; снижение расхода не гарантируется."),3);
+                Toggle(L.T("YouTube: облегчённый просмотр"),p.LightVideo,v=>p.LightVideo=v);
+                Hint(L.T("На странице видео не загружаются миниатюры. Качество видео не меняется. Обновите страницу."),3);
+                Row(L.T("Освободить JS-память вкладки"),delegate { ExitTo(b.ReclaimPageMemory); });
                 int[] delays={15,60,300};
                 Picker(L.T("Сон через"),delays.Select(DelayName).ToArray(),Array.IndexOf(delays,p.SleepSeconds),
                     i=>p.SleepSeconds=delays[i]);
@@ -603,7 +606,7 @@ namespace BrowseTIN
                     Art.Wordmark(e.Graphics,Wide/2,34,36);
                 };
                 y=121;
-                Line(L.T("Версия"),Program.ReleaseName+"   /   Windows x64");
+                Line(L.T("Версия"),Program.ReleaseName+"   /   r2   /   Windows x64");
                 string runtime=RuntimeVersion();
                 Line("Microsoft Edge WebView2",runtime);
                 Line(L.T("Быстрый поиск"),"Ctrl + K");
