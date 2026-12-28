@@ -1,0 +1,51 @@
+name: Publish approved BrowseTIN 0.3.2beta
+on:
+  push:
+    branches: [beta]
+    paths:
+      - '.github/workflows/publish-0.3.2beta.yml'
+permissions:
+  contents: write
+  actions: read
+concurrency:
+  group: publish-browsetin-0.3.2beta
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.repository == 'Subject-Revolution98/BrowseTIN' && github.ref == 'refs/heads/beta'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - name: Verify and publish only the approved Windows binary
+        shell: bash
+        run: |
+          set -euo pipefail
+          repo=Subject-Revolution98/BrowseTIN
+          tag=v0.3.2beta
+          asset=BrowseTIN-0.3.2beta-Windows-x64.zip
+          if gh release view "$tag" --repo "$repo" >/dev/null 2>&1; then
+            echo 'Release already exists. No changes made.'
+            exit 0
+          fi
+          gh api --method GET "repos/$repo/actions/artifacts/18062110545/zip" > "$asset"
+          printf '%s  %s\n' 'e5b228f9efc2687b1bd2ba8e4d3d3ce09a618a2dadfdf89bfaa8b7ae2a079192' "$asset" | sha256sum -c -
+          unzip -t "$asset"
+          cat > release-notes.md <<'NOTES'
+          # BrowseTIN 0.3.2beta — предварительный релиз
+          
+          Тестовая версия для Windows x64 с исправленным запуском WebView2. Стабильная версия 0.3.1 остаётся доступной.
+          
+          - 20 локальных виджетов и их выбор при первом запуске.
+          - Полное название месяца, настраиваемые цвета, улучшенные заметки и таймер.
+          - Импорт закладок, истории и поддерживаемых настроек браузерных профилей.
+          - Менеджер совместимых распакованных расширений Chromium. Прямая установка CRX/XPI и из магазина не поддерживается WebView2.
+          - Экспериментальный пользовательский прокси и настройки защиты; встроенного VPN и гарантии анонимности нет.
+          - Формы предложений и баг-репортов через Issues и Discussions.
+          
+          **Установка:** скачайте Windows ZIP, полностью распакуйте его и запустите BrowseTIN.exe. Требуются Windows x64, .NET Framework 4.8 и Microsoft Edge WebView2 Runtime. Сборка не подписана; это beta, не замена стабильного релиза.
+          
+          **Проверки:** GitHub Actions — 281 проверка, включая WebView2; на тестовом runner 46,7 МиБ рабочего набора при одной пустой вкладке и 47,3 МиБ при 20, 0 процессов WebView2. Расход памяти при открытых сайтах отличается. [Результат сборки](https://github.com/Subject-Revolution98/BrowseTIN/actions/runs/52321664641).
+          NOTES
+          gh release create "$tag" "$asset" --repo "$repo" --target d56c694ec3edd374760cbbe3902bc269aef3f0f3 --title "BrowseTIN 0.3.2beta" --notes-file release-notes.md --prerelease --latest=false
