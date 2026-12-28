@@ -13,6 +13,8 @@ namespace BrowseTIN
     {
         public string Title = L.T("Новая вкладка"), Url = "", Pending = "", Error = "";
         public bool Busy, Sleeping, Suspending, Playing, Muted;
+        public bool? MemoryTargetLow;
+        public bool MemoryTargetUnavailable;
         public DateTime HiddenAt;
         public DateTime RetryAt;
         public int Transfers;
@@ -184,11 +186,49 @@ namespace BrowseTIN
         bool Minimized { get { return WindowState==FormWindowState.Minimized; } }
         Tab VisibleTab { get { return Minimized ? null : active; } }
 
+        // WebView2's memory target is a best-effort hint, not a physical RAM limit.
+        // Never initialize an engine for this hint. Background media/downloads stay normal.
+        internal static bool ShouldLowerMemoryTarget(Tab t,Tab visible,bool saveMemory,bool activeLow)
+        {
+            if (t.Busy || t.Transfers>0) return false;
+            if (t==visible) return activeLow;
+            return saveMemory && !t.Playing;
+        }
+
+        void UpdateMemoryTargets()
+        {
+            if (closing) return;
+            foreach (var t in tabs)
+            {
+                if (t.Controller==null || t.MemoryTargetUnavailable) continue;
+                bool low=ShouldLowerMemoryTarget(t,VisibleTab,prefs.SaveMemory,prefs.LowMemoryActive);
+                if (t.MemoryTargetLow.HasValue && t.MemoryTargetLow.Value==low) continue;
+                try
+                {
+                    t.Web.MemoryUsageTargetLevel=low?CoreWebView2MemoryUsageTargetLevel.Low:
+                        CoreWebView2MemoryUsageTargetLevel.Normal;
+                    t.MemoryTargetLow=low;
+                }
+                catch (Exception) { t.MemoryTargetUnavailable=true; }
+            }
+        }
+
+        void ToggleActiveMemoryTarget()
+        {
+            prefs.LowMemoryActive=!prefs.LowMemoryActive;
+            UpdateMemoryTargets();
+            Changed();
+            Notice(prefs.LowMemoryActive?L.T("Запрошена экономия памяти активной вкладки. Возможны задержки."):
+                L.T("Обычный режим памяти активной вкладки."));
+        }
+
         // Schedule the earliest eligible tab, with no fixed polling interval.
         void UpdateTimer()
         {
             sleeper.Stop();
-            if (!prefs.SaveMemory || closing) return;
+            if (closing) return;
+            UpdateMemoryTargets();
+            if (!prefs.SaveMemory) return;
             var next=DateTime.MaxValue;
             foreach (var t in tabs)
             {
@@ -298,6 +338,8 @@ namespace BrowseTIN
             t.Controller = null;
             if (c != null) c.Close();
             t.Sleeping = t.Playing = t.Muted = t.Busy = false;
+            t.MemoryTargetLow=null;
+            t.MemoryTargetUnavailable=false;
         }
 
         void GoHome()
@@ -348,6 +390,7 @@ namespace BrowseTIN
             ScheduleWidgets();
             StartLoading();
             RefreshPage();
+            UpdateMemoryTargets();
             Focus();
             if (initializing) return;
             try
@@ -428,6 +471,7 @@ namespace BrowseTIN
                 t.Busy = true;
                 t.Pending = e.Uri;
                 if (active == t) { SyncAddress(e.Uri); StartLoading(); }
+                UpdateMemoryTargets();
                 RefreshHeader();
             };
             w.LaunchingExternalUriScheme += delegate(object sender, CoreWebView2LaunchingExternalUriSchemeEventArgs e) {

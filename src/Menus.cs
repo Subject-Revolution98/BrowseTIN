@@ -90,22 +90,41 @@ namespace BrowseTIN
             return (bytes/1048576.0).ToString("0.0")+L.T(" МиБ");
         }
 
-        // Sample only on request. Private bytes exclude shared DLL pages but may include paged-out data.
+        // Sample only on request. Private bytes and resident working set measure different things.
         void MemoryReport()
         {
-            long ui;
-            using (var process=Process.GetCurrentProcess()) ui=process.PrivateMemorySize64;
-            long sites=0;
+            long ui,uiWorking;
+            using (var process=Process.GetCurrentProcess())
+            {
+                ui=process.PrivateMemorySize64;
+                uiWorking=process.WorkingSet64;
+            }
+            long sites=0,sitesWorking=0;
             int count=0;
             bool partial=false;
+            var groups=new System.Collections.Generic.SortedDictionary<string,long>();
             if (engine!=null && engine.Status==System.Threading.Tasks.TaskStatus.RanToCompletion)
             {
                 try
                 {
-                    foreach (int id in engine.Result.GetProcessInfos().Select(info=>info.ProcessId).Distinct())
+                    foreach (var info in engine.Result.GetProcessInfos().GroupBy(x=>x.ProcessId).Select(x=>x.First()))
                     {
-                        using (var p=Process.GetProcessById(id)) sites+=p.PrivateMemorySize64;
-                        count++;
+                        try
+                        {
+                            using (var process=Process.GetProcessById(info.ProcessId))
+                            {
+                                long bytes=process.PrivateMemorySize64;
+                                long resident=process.WorkingSet64;
+                                sites+=bytes;
+                                sitesWorking+=resident;
+                                string kind=info.Kind.ToString();
+                                long previous;
+                                groups.TryGetValue(kind,out previous);
+                                groups[kind]=previous+bytes;
+                            }
+                            count++;
+                        }
+                        catch (Exception) { partial=true; }
                     }
                 }
                 catch (Exception) { partial=true; }
@@ -115,6 +134,15 @@ namespace BrowseTIN
                 L.T("Всего     {5}\r\n\r\nПриватная память процессов на момент открытия меню.\r\n")+
                 L.T("Часть этой памяти может быть выгружена на диск."),
                 tabs.Count,tabs.Count(t=>t.Sleeping),MiB(ui),count,MiB(sites),MiB(ui+sites));
+            report+="\r\n\r\n"+L.T("Рабочий набор процессов")+"  ·  "+MiB(uiWorking+sitesWorking)+
+                "\r\n"+L.T("Общие страницы могут учитываться несколько раз.");
+            if (groups.Count>0)
+            {
+                report+="\r\n\r\n"+L.T("WebView2: приватная память по типам процессов");
+                foreach(var group in groups) report+="\r\n"+group.Key+"  ·  "+MiB(group.Value);
+            }
+            if (prefs.LowMemoryActive && active.MemoryTargetUnavailable)
+                report+="\r\n"+L.T("Лимит памяти не поддерживается текущим Runtime.");
             if (partial) report+=L.T("\r\nДоступны данные только части процессов WebView2.");
             var menu=MenuBox();
             foreach (string line in report.Split(new[]{"\r\n"},StringSplitOptions.None))
@@ -122,6 +150,9 @@ namespace BrowseTIN
                 if (line.Length==0) menu.Items.Add(new ToolStripSeparator());
                 else Option(menu,line,delegate { });
             }
+            menu.Items.Add(new ToolStripSeparator());
+            Option(menu,L.T("Экономия памяти активной вкладки (эксперимент)"),ToggleActiveMemoryTarget,
+                prefs.LowMemoryActive?"✓":"");
             TopMenu(menu);
         }
 

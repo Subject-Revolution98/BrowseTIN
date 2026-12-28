@@ -503,6 +503,11 @@ namespace BrowseTIN
                 Toggle(L.T("Быстрый запуск страниц"),p.PrepareNextPage,v=>p.PrepareNextPage=v);
                 Hint(L.T("Готовит следующую вкладку, пока открыт хотя бы один сайт. Требуется дополнительная память."));
                 Toggle(L.T("Экономия памяти"),p.SaveMemory,v=>p.SaveMemory=v);
+                Toggle(L.T("Экономия памяти активной вкладки (эксперимент)"),p.LowMemoryActive,v=>{
+                    p.LowMemoryActive=v;
+                    b.UpdateMemoryTargets();
+                });
+                Hint(L.T("WebView2 может выгружать часть памяти на диск. Видео и прокрутка могут замедлиться; снижение расхода не гарантируется."),3);
                 int[] delays={15,60,300};
                 Picker(L.T("Сон через"),delays.Select(DelayName).ToArray(),Array.IndexOf(delays,p.SleepSeconds),
                     i=>p.SleepSeconds=delays[i]);

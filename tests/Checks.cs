@@ -65,6 +65,16 @@ namespace BrowseTIN
             one.HiddenAt=now.AddMinutes(-2);
             Check(Browser.ReadyToSleep(one,two,now),"idle tab sleeps");
             Check(!Browser.ReadyToSleep(one,one,now),"current tab stays awake");
+            Check(Browser.ShouldLowerMemoryTarget(one,two,true,false),"background low target");
+            Check(!Browser.ShouldLowerMemoryTarget(one,one,true,false),"active normal default");
+            Check(!Browser.ShouldLowerMemoryTarget(one,two,false,false),"memory saver off");
+            Check(Browser.ShouldLowerMemoryTarget(one,one,true,true),"active low explicit opt-in");
+            one.Playing=true;
+            Check(!Browser.ShouldLowerMemoryTarget(one,two,true,false),"background audio stays normal");
+            one.Playing=false;
+            one.Transfers=1;
+            Check(!Browser.ShouldLowerMemoryTarget(one,one,true,true),"download stays normal");
+            one.Transfers=0;
             one.Busy=true;
             Check(!Browser.ReadyToSleep(one,two,now),"busy tab");
             one.Busy=false;
@@ -86,11 +96,11 @@ namespace BrowseTIN
             Check(!Browser.ReadyToSleep(one,null,now,15),"skip suspended tabs");
             File.WriteAllText(file,"{\"Engine\":\"Google\",\"KeepHistory\":true}");
             p=Preferences.Load(file);
-            Check(p.Animate && p.SleepSeconds==60 && !p.CustomImage,"compatible preferences");
-            p.SleepSeconds=15;p.Animate=false;
+            Check(p.Animate && p.SleepSeconds==60 && !p.CustomImage && !p.LowMemoryActive,"compatible preferences");
+            p.SleepSeconds=15;p.Animate=false;p.LowMemoryActive=true;
             p.Save(file);
             p=Preferences.Load(file);
-            Check(p.SleepSeconds==15 && !p.Animate,"remember performance settings");
+            Check(p.SleepSeconds==15 && !p.Animate && p.LowMemoryActive,"remember performance settings");
         }
 
         [DllImport("winsqlite3.dll",CallingConvention=CallingConvention.Cdecl)] static extern int sqlite3_open16([MarshalAs(UnmanagedType.LPWStr)]string file,out IntPtr db);
@@ -151,7 +161,7 @@ namespace BrowseTIN
             Check(Community.Url("",0).Contains("Subject-Revolution98/BrowseTIN"),"default BrowseTIN repository");
             Check(Community.Url("https://github.com/Subject-Revolution98/BrowseTIN/releases/tag/v0.3.1",1).EndsWith("BrowseTIN/issues/new?template=bug.yml"),"release URL maps to repository");
             string draft=Community.IssueDraft("",true,"Topic & test","Step 1","Result");
-            Check(draft.Contains("title=Topic%20%26%20test") && draft.Contains("version=BrowseTIN%200.3.2beta") && draft.Contains("steps=Step%201") && draft.Contains("result=Result"),"pre-filled bug form");
+            Check(draft.Contains("title=Topic%20%26%20test") && draft.Contains("version=BrowseTIN%200.3.2beta2") && draft.Contains("steps=Step%201") && draft.Contains("result=Result"),"pre-filled bug form");
             Check(Community.IssueDraft("",false,"","a","b")==null,"require draft subject");
             Check(ThemeColors.Normalize("#ab00cd","#000000")=="#AB00CD" && ThemeColors.Normalize("red","#000000")=="#000000","validate saved theme colors");
             Check(ThemeColors.Hex(ThemeColors.Parse("#AA2277","#000000"))=="#AA2277","theme color roundtrip");
@@ -633,10 +643,24 @@ namespace BrowseTIN
             Checks.Check(prefs.History.Count==1,"successful navigation in history");
             long cold=timer.ElapsedMilliseconds;
             var first = active;
+            if (!first.MemoryTargetUnavailable)
+            {
+                Checks.Check(first.MemoryTargetLow==false,"normal target on active page");
+                prefs.LowMemoryActive=true;
+                UpdateMemoryTargets();
+                Checks.Check(first.MemoryTargetLow==true,"opt-in low usage requested");
+                prefs.LowMemoryActive=false;
+                UpdateMemoryTargets();
+                Checks.Check(first.MemoryTargetLow==false,"restore normal usage");
+            }
             NewTab(null);
             Checks.Check(!first.Controller.IsVisible && active.Home,"hide web tab");
+            if (!first.MemoryTargetUnavailable)
+                Checks.Check(first.MemoryTargetLow==true,"background low memory target");
             ActivateTab(first);
             Checks.Check(first.Controller.IsVisible && address.Text==first.Url,"reselect tab");
+            if (!first.MemoryTargetUnavailable)
+                Checks.Check(first.MemoryTargetLow==false,"foreground restores normal target");
             NewTab(null);
             reserve=CreateSurface();
             var ready=await reserve;

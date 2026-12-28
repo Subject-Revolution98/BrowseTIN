@@ -57,6 +57,7 @@ namespace BrowseTIN
         public List<Note> Notes { get; set; }
         public string Engine { get; set; }
         public bool SaveMemory { get; set; }
+        public bool LowMemoryActive { get; set; } // Explicit opt-in; never enabled during migration.
         public bool ShowLinks { get; set; }
         public bool ShowArtwork { get; set; }
         public bool KeepHistory { get; set; }
