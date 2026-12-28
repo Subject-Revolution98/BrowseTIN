@@ -1,0 +1,22 @@
+name: "Предложить функцию"
+description: "Расскажите, что сделает BrowseTIN удобнее."
+title: "[Идея] "
+body:
+  - type: textarea
+    id: use
+    attributes:
+      label: "Что вы хотите сделать в браузере?"
+      placeholder: "В какой ситуации вам не хватает этой возможности?"
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: "Как должна работать функция?"
+    validations:
+      required: true
+  - type: textarea
+    id: details
+    attributes:
+      label: "Примеры и дополнительные детали"
+      description: "Уберите личные данные из текста и скриншотов."

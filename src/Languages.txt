@@ -1,0 +1,211 @@
+# ru en uk es fr it
+Новая вкладка	New tab	Нова вкладка	Nueva pestaña	Nouvel onglet	Nuova scheda
+Не удалось прочитать настройки. Старый файл сохранён, изменения временные.	Cannot load settings. Original preserved. Changes are temporary.	Не вдалося прочитати налаштування. Файл збережено, зміни тимчасові.	No se pudo leer la configuración. Se conserva el archivo. Los cambios son temporales.	Lecture impossible. Le fichier est préservé. Les modifications sont temporaires.	Impossibile leggere le impostazioni. File conservato, modifiche temporanee.
+Не удалось сохранить настройки на диске.	Cannot save settings.	Не вдалося зберегти налаштування.	No se pudo guardar.	Enregistrement impossible.	Salvataggio non riuscito.
+Спящих вкладок  ·  	Sleeping tabs  ·  	Вкладки у сні  ·  	Pestañas en reposo  ·  	Onglets en veille  ·  	Schede sospese  ·\s\s
+Сон фоновых вкладок через 	Sleep background tabs after 	Присипляти вкладки через 	Suspender pestañas tras 	Mettre en veille après 	Sospendi schede dopo\s
+Экономия памяти выключена.	Memory saver is off.	Економію пам’яті вимкнено.	Ahorro de memoria desactivado.	Économie de mémoire désactivée.	Risparmio memoria disattivato.
+Введите поисковый запрос или адрес HTTP(S).	Enter a search or HTTP(S) address.	Введіть запит або адресу HTTP(S).	Introduce una búsqueda o dirección HTTP(S).	Entrez une recherche ou une adresse HTTP(S).	Inserisci una ricerca o un indirizzo HTTP(S).
+WebView2 не запустился. Проверьте установку Runtime и доступ к профилю.  •  	WebView2 could not start. Check Runtime and profile access.  ·  	WebView2 не запустився. Перевірте Runtime і доступ до профілю.  ·  	WebView2 no se inició. Revisa Runtime y el acceso al perfil.  ·  	Échec du démarrage de WebView2. Vérifiez Runtime et l’accès au profil.  ·  	Avvio di WebView2 non riuscito. Verifica Runtime e accesso al profilo.  ·\s\s
+Не удалось открыть страницу	Cannot open page	Не вдалося відкрити сторінку	No se pudo abrir la página	Impossible d’ouvrir la page	Apertura pagina non riuscita
+Открытие внешних приложений отключено.	Opening external apps is disabled.	Запуск зовнішніх програм вимкнено.	Aplicaciones externas desactivadas.	Applications externes désactivées.	App esterne disattivate.
+Процесс страницы остановлен. Попробуйте снова.	Page process stopped. Try again.	Процес сторінки зупинено. Повторіть спробу.	El proceso se detuvo. Inténtalo de nuevo.	Processus arrêté. Réessayez.	Processo interrotto. Riprova.
+Добавлено в закладки	Bookmark added	Додано до закладок	Marcador añadido	Favori ajouté	Preferito aggiunto
+Закладка удалена	Bookmark removed	Закладку видалено	Marcador eliminado	Favori supprimé	Preferito rimosso
+В этом сеансе ещё нет загрузок.	No downloads this session.	У цьому сеансі ще немає завантажень.	Sin descargas en esta sesión.	Aucun téléchargement pour cette session.	Nessun download in questa sessione.
+BrowseTIN  •  Новая вкладка	BrowseTIN  •  New tab	BrowseTIN  •  Нова вкладка	BrowseTIN  •  Nueva pestaña	BrowseTIN  •  Nouvel onglet	BrowseTIN  •  Nuova scheda
+Все вкладки	All tabs	Усі вкладки	Todas las pestañas	Tous les onglets	Tutte le schede
+Свернуть	Minimize	Згорнути	Minimizar	Réduire	Riduci
+Изменить размер	Resize	Змінити розмір	Cambiar tamaño	Redimensionner	Ridimensiona
+Закрыть	Close	Закрити	Cerrar	Fermer	Chiudi
+Назад  (Alt+←)	Back  (Alt+←)	Назад  (Alt+←)	Atrás  (Alt+←)	Retour  (Alt+←)	Indietro  (Alt+←)
+Вперёд  (Alt+→)	Forward  (Alt+→)	Вперед  (Alt+→)	Adelante  (Alt+→)	Suivant  (Alt+→)	Avanti  (Alt+→)
+Остановить	Stop	Зупинити	Detener	Arrêter	Interrompi
+Обновить  (Ctrl+R)	Reload  (Ctrl+R)	Оновити  (Ctrl+R)	Recargar  (Ctrl+R)	Actualiser  (Ctrl+R)	Ricarica  (Ctrl+R)
+Новая вкладка  (Alt+Home)	New tab  (Alt+Home)	Нова вкладка  (Alt+Home)	Nueva pestaña  (Alt+Home)	Nouvel onglet  (Alt+Home)	Nuova scheda  (Alt+Home)
+Адресная строка  (Ctrl+L)	Address bar  (Ctrl+L)	Адресний рядок  (Ctrl+L)	Barra de direcciones  (Ctrl+L)	Barre d’adresse  (Ctrl+L)	Barra degli indirizzi  (Ctrl+L)
+Закладки	Bookmarks	Закладки	Marcadores	Favoris	Preferiti
+Закладка  (Ctrl+D)	Bookmark  (Ctrl+D)	Закладка  (Ctrl+D)	Marcador  (Ctrl+D)	Favori  (Ctrl+D)	Preferito  (Ctrl+D)
+Загрузки  (Ctrl+J)	Downloads  (Ctrl+J)	Завантаження  (Ctrl+J)	Descargas  (Ctrl+J)	Téléchargements  (Ctrl+J)	Download  (Ctrl+J)
+История  (Ctrl+H)	History  (Ctrl+H)	Історія  (Ctrl+H)	Historial  (Ctrl+H)	Historique  (Ctrl+H)	Cronologia  (Ctrl+H)
+Меню BrowseTIN	BrowseTIN menu	Меню BrowseTIN	Menú BrowseTIN	Menu BrowseTIN	Menu BrowseTIN
+Переключить звук	Toggle audio	Перемкнути звук	Alternar sonido	Activer ou couper le son	Attiva o disattiva audio
+Закрыть вкладку  (Ctrl+W)	Close tab  (Ctrl+W)	Закрити вкладку  (Ctrl+W)	Cerrar pestaña  (Ctrl+W)	Fermer l’onglet  (Ctrl+W)	Chiudi scheda  (Ctrl+W)
+Новая вкладка  (Ctrl+T)	New tab  (Ctrl+T)	Нова вкладка  (Ctrl+T)	Nueva pestaña  (Ctrl+T)	Nouvel onglet  (Ctrl+T)	Nuova scheda  (Ctrl+T)
+Логотип новой вкладки	New tab image	Зображення нової вкладки	Imagen de nueva pestaña	Image du nouvel onglet	Immagine nuova scheda
+Изображения|*.jpg;*.jpeg;*.png;*.webp	Images|*.jpg;*.jpeg;*.png;*.webp	Зображення|*.jpg;*.jpeg;*.png;*.webp	Imágenes|*.jpg;*.jpeg;*.png;*.webp	Images|*.jpg;*.jpeg;*.png;*.webp	Immagini|*.jpg;*.jpeg;*.png;*.webp
+Для WebP выберите файл до 1 МиБ.	WebP limit is 1 MiB.	Ліміт WebP — 1 МіБ.	Límite WebP de 1 MiB.	Limite WebP de 1 Mio.	Limite WebP di 1 MiB.
+Выберите файл до 12 МиБ.	Choose a file up to 12 MiB.	Виберіть файл до 12 МіБ.	Elige un archivo de hasta 12 MiB.	Choisissez un fichier de 12 Mio maximum.	Scegli un file fino a 12 MiB.
+Не удалось открыть картинку. Выберите другой PNG, JPEG или WebP.	Cannot open image. Choose another PNG, JPEG or WebP.	Виберіть інше зображення PNG, JPEG або WebP.	Prueba otra imagen PNG, JPEG o WebP.	Essayez une autre image PNG, JPEG ou WebP.	Prova un’altra immagine PNG, JPEG o WebP.
+Спит	Sleeping	Спить	En reposo	En veille	Sospesa
+Вкладка	Tab	Вкладка	Pestaña	Onglet	Scheda
+Команда	Command	Команда	Comando	Commande	Comando
+Расход памяти	Memory usage	Використання пам’яті	Uso de memoria	Utilisation mémoire	Uso memoria
+Настройки	Settings	Налаштування	Configuración	Paramètres	Impostazioni
+Заметки	Notes	Нотатки	Notas	Notes	Note
+Расширения	Extensions	Розширення	Extensiones	Extensions	Estensioni
+Импорт данных	Import data	Імпорт даних	Importar datos	Importer des données	Importa dati
+Обратная связь	Feedback	Зворотний зв’язок	Comentarios	Votre avis	Feedback
+Усыпить фоновые вкладки	Sleep background tabs	Приспати фонові вкладки	Suspender pestañas en segundo plano	Mettre les onglets en arrière-plan en veille	Sospendi schede in background
+Вернуть закрытую вкладку	Reopen closed tab	Відновити закриту вкладку	Reabrir pestaña cerrada	Rouvrir l’onglet fermé	Riapri scheda chiusa
+Закладка	Bookmark	Закладка	Marcador	Favori	Preferito
+Быстрая ссылка	Shortcut	Ярлик	Acceso directo	Raccourci	Scorciatoia
+История	History	Історія	Historial	Historique	Cronologia
+Искать	Search	Шукати	Buscar	Rechercher	Cerca
+Перейти	Go	Перейти	Ir	Aller	Vai
+Быстрый поиск BrowseTIN	BrowseTIN quick search	Швидкий пошук BrowseTIN	Búsqueda rápida BrowseTIN	Recherche rapide BrowseTIN	Ricerca rapida BrowseTIN
+Поиск по вкладкам, закладкам и истории	Search tabs, bookmarks and history	Пошук у вкладках, закладках та історії	Buscar en pestañas, marcadores e historial	Rechercher dans les onglets, favoris et historique	Cerca in schede, preferiti e cronologia
+Вкладки, закладки, история и команды…	Tabs, bookmarks, history and commands…	Вкладки, закладки, історія та команди…	Pestañas, marcadores, historial y comandos…	Onglets, favoris, historique et commandes…	Schede, preferiti, cronologia e comandi…
+Нет совпадений	No matches	Нічого не знайдено	Sin resultados	Aucun résultat	Nessun risultato
+↑  ↓   Выбрать           Enter   Открыть	↑ ↓  Select       Enter   Open	↑ ↓  Вибір       Enter   Відкрити	↑ ↓  Elegir       Enter   Abrir	↑ ↓  Choisir       Entrée   Ouvrir	↑ ↓  Scegli       Invio   Apri
+Быстрый поиск	Quick search	Швидкий пошук	Busca rápida	Recherche	Ricerca rapida
+Загрузки	Downloads	Завантаження	Descargas	Téléchargements	Download
+Уменьшить масштаб	Zoom out	Зменшити масштаб	Alejar	Zoom arrière	Riduci
+Сбросить масштаб	Reset zoom	Скинути масштаб	Restablecer zoom	Réinitialiser le zoom	Reimposta zoom
+Увеличить масштаб	Zoom in	Збільшити масштаб	Acercar	Zoom avant	Ingrandisci
+О BrowseTIN	About BrowseTIN	Про BrowseTIN	Acerca de BrowseTIN	À propos de BrowseTIN	Info su BrowseTIN
+Выход	Exit	Вихід	Salir	Quitter	Esci
+ МиБ	 MiB	 МіБ	 MiB	 Mio	 MiB
+Вкладок открыто   {0}     •     Спят   {1}\r\n\r\n	Open tabs {0}   •   Sleeping {1}\r\n\r\n	Вкладки {0}   •   Сплять {1}\r\n\r\n	Abiertas {0}   •   En reposo {1}\r\n\r\n	Ouverts {0}   •   En veille {1}\r\n\r\n	Aperte {0}   •   Sospese {1}\r\n\r\n
+Интерфейс BrowseTIN     {2}\r\nWebView2 и сайты ({3})     {4}\r\n\r\n	BrowseTIN UI     {2}\r\nWebView2 and sites ({3})     {4}\r\n\r\n	Інтерфейс BrowseTIN     {2}\r\nWebView2 і сайти ({3})     {4}\r\n\r\n	Interfaz BrowseTIN     {2}\r\nWebView2 y sitios ({3})     {4}\r\n\r\n	Interface BrowseTIN     {2}\r\nWebView2 et sites ({3})     {4}\r\n\r\n	Interfaccia BrowseTIN     {2}\r\nWebView2 e siti ({3})     {4}\r\n\r\n
+Всего     {5}\r\n\r\nПриватная память процессов на момент открытия меню.\r\n	Total     {5}\r\n\r\nPrivate memory when the menu opened.\r\n	Усього     {5}\r\n\r\nПриватна пам’ять на час відкриття меню.\r\n	Total     {5}\r\n\r\nMemoria privada al abrir el menú.\r\n	Total     {5}\r\n\r\nMémoire privée à l’ouverture du menu.\r\n	Totale     {5}\r\n\r\nMemoria privata all’apertura del menu.\r\n
+Часть этой памяти может быть выгружена на диск.	Some may be paged to disk.	Частина може бути на диску.	Una parte puede estar en disco.	Une partie peut être sur disque.	Una parte può essere su disco.
+\r\nДоступны данные только части процессов WebView2.	\r\nIncomplete WebView2 process data.	\r\nДані процесів WebView2 неповні.	\r\nDatos incompletos de WebView2.	\r\nDonnées WebView2 incomplètes.	\r\nDati WebView2 incompleti.
+Поисковая система	Search engine	Пошукова система	Buscador	Moteur de recherche	Motore di ricerca
+15 секунд	15 seconds	15 секунд	15 segundos	15 secondes	15 secondi
+5 минут	5 minutes	5 хвилин	5 minutos	5 minutes	5 minuti
+1 минуту	1 minute	1 хвилину	1 minuto	1 minute	1 minuto
+Экономия памяти	Memory saver	Економія пам’яті	Ahorro de memoria	Économie mémoire	Risparmio memoria
+Вкл.	On	Увімк.	Sí	Activé	Sì
+Выкл.	Off	Вимк.	No	Désactivé	No
+Сон через 	Sleep after 	Сон через 	Suspender tras 	Veille après 	Sospendi dopo\s
+История пуста	No history	Історія порожня	Historial vacío	Historique vide	Cronologia vuota
+Пока нет закладок	No bookmarks yet	Ще немає закладок	Sin marcadores	Aucun favori	Nessun preferito
+Очистить историю BrowseTIN	Clear BrowseTIN history	Очистити історію BrowseTIN	Borrar historial de BrowseTIN	Effacer l’historique BrowseTIN	Cancella cronologia BrowseTIN
+Удалить список посещённых страниц BrowseTIN и закрытых вкладок? Файлы сайтов и cookie сохранятся.	Clear BrowseTIN history and closed tabs? Cookies and site files will remain.	Очистити історію та закриті вкладки BrowseTIN? Файли сайтів і cookie збережуться.	¿Borrar historial y pestañas cerradas? Se conservan archivos de sitios y cookies.	Effacer l’historique et les onglets fermés ? Les cookies et fichiers des sites seront conservés.	Cancellare cronologia e schede chiuse? Cookie e file dei siti resteranno.
+Очистить историю	Clear history	Очистити історію	Borrar historial	Effacer l’historique	Cancella cronologia
+Сон	Sleep	Сон	Reposo	Veille	Sospesa
+Дублировать	Duplicate	Дублювати	Duplicar	Dupliquer	Duplica
+Включить звук	Unmute	Увімкнути звук	Activar sonido	Activer le son	Riattiva audio
+Выключить звук	Mute	Вимкнути звук	Silenciar	Couper le son	Disattiva audio
+Закрыть вкладку	Close tab	Закрити вкладку	Cerrar pestaña	Fermer l’onglet	Chiudi scheda
+Закрыть остальные	Close other tabs	Закрити інші	Cerrar las demás	Fermer les autres	Chiudi le altre
+Открыть закрытую вкладку	Reopen closed tab	Відкрити закриту вкладку	Reabrir pestaña cerrada	Rouvrir l’onglet fermé	Riapri scheda chiusa
+Открыть в новой вкладке	Open in new tab	Відкрити в новій вкладці	Abrir en otra pestaña	Ouvrir dans un nouvel onglet	Apri in nuova scheda
+Изменить	Edit	Змінити	Editar	Modifier	Modifica
+Убрать	Remove	Прибрати	Quitar	Retirer	Rimuovi
+Добавить сайт	Add site	Додати сайт	Añadir sitio	Ajouter un site	Aggiungi sito
+Изменить сайт	Edit site	Змінити сайт	Editar sitio	Modifier le site	Modifica sito
+Название	Name	Назва	Nombre	Nom	Nome
+Адрес сайта	Site address	Адреса сайту	Dirección	Adresse du site	Indirizzo
+Сохранить	Save	Зберегти	Guardar	Enregistrer	Salva
+Отмена	Cancel	Скасувати	Cancelar	Annuler	Annulla
+Укажите название и адрес сайта, например example.org	Enter a name and address, e.g. example.org	Введіть назву та адресу, наприклад example.org	Indica nombre y dirección, por ejemplo example.org	Saisissez un nom et une adresse comme example.org	Indica nome e indirizzo, ad esempio example.org
+Нет списка ссылок.	Missing links.	Немає посилань.	Faltan enlaces.	Liens manquants.	Link mancanti.
+BrowseTIN уже открыт. Новая вкладка — Ctrl+T.	BrowseTIN is open. Ctrl+T opens a new tab.	BrowseTIN вже відкрито. Нова вкладка — Ctrl+T.	BrowseTIN ya está abierto. Ctrl+T abre una pestaña.	BrowseTIN est déjà ouvert. Nouvel onglet avec Ctrl+T.	BrowseTIN è già aperto. Nuova scheda con Ctrl+T.
+Поиск	Search	Пошук	Buscar	Rechercher	Cerca
+Выбрать поисковик	Choose search engine	Вибрати пошуковик	Elegir buscador	Choisir le moteur	Scegli motore
+Перейти  (Enter)	Go  (Enter)	Перейти  (Enter)	Ir  (Enter)	Aller  (Enter)	Vai  (Enter)
+Экономия выключена	Memory saver off	Економію вимкнено	Ahorro desactivado	Économie désactivée	Risparmio disattivato
+   ·   Спят 	   ·   Sleeping 	   ·   Сплять 	   ·   En reposo 	   ·   En veille 	   ·   Sospese\s
+Настроить	Customize	Налаштувати	Ajustes	Réglages	Personalizza
+Режим сна и использование памяти	Sleep mode and memory usage	Режим сну та пам’ять	Reposo y uso de memoria	Veille et utilisation mémoire	Sospensione e memoria
+Настройки новой вкладки	New tab settings	Налаштування нової вкладки	Ajustes de pestaña	Réglages du nouvel onglet	Impostazioni nuova scheda
+Вкладки, закладки и история  (Ctrl+K)	Tabs, bookmarks and history  (Ctrl+K)	Вкладки, закладки та історія  (Ctrl+K)	Pestañas, marcadores e historial  (Ctrl+K)	Onglets, favoris et historique  (Ctrl+K)	Schede, preferiti e cronologia  (Ctrl+K)
+Добавить	Add	Додати	Añadir	Ajouter	Aggiungi
+  •  ПКМ — изменить	  •  Right-click to edit	  •  ПКМ — змінити	  •  Clic derecho para editar	  •  Clic droit pour modifier	  •  Clic destro per modificare
+Поиск или адрес сайта	Search or enter address	Пошук або адреса сайту	Buscar o escribir dirección	Recherche ou adresse	Cerca o digita indirizzo
+Адресная строка	Address bar	Адресний рядок	Barra de direcciones	Barre d’adresse	Barra degli indirizzi
+Поиск на новой вкладке	New tab search	Пошук у новій вкладці	Buscar en nueva pestaña	Recherche du nouvel onglet	Ricerca nuova scheda
+Основные	General	Основні	General	Général	Generali
+Быстродействие	Performance	Швидкодія	Rendimiento	Performances	Prestazioni
+Приватность	Privacy	Приватність	Privacidad	Confidentialité	Privacy
+Добро пожаловать!	Welcome!	Вітаємо!	¡Te damos la bienvenida!	Bienvenue !	Benvenuto!
+Настройте BrowseTIN под себя. Эти параметры всегда можно изменить.	Make BrowseTIN yours. You can change these options later.	Налаштуйте BrowseTIN для себе. Ці параметри можна змінити пізніше.	Personaliza BrowseTIN. Puedes cambiar estas opciones después.	Personnalisez BrowseTIN. Vous pourrez modifier ces réglages plus tard.	Personalizza BrowseTIN. Puoi cambiare queste opzioni in seguito.
+Язык интерфейса	Display language	Мова інтерфейсу	Idioma de la interfaz	Langue de l’interface	Lingua interfaccia
+Как вас называть?	What should we call you?	Як до вас звертатися?	¿Cómo te llamamos?	Comment vous appeler ?	Come ti chiami?
+Быстрый запуск страниц	Fast page startup	Швидкий запуск сторінок	Inicio rápido de páginas	Démarrage rapide des pages	Avvio rapido pagine
+Готовит следующую вкладку, пока открыт хотя бы один сайт. Требуется дополнительная память.	Prepares the next tab only while a site is open. Uses extra memory.	Готує наступну вкладку, доки відкрито хоча б один сайт. Потребує додаткової пам’яті.	Prepara otra pestaña solo cuando hay sitios abiertos. Usa más memoria.	Prépare un onglet si un site est ouvert. Utilise plus de mémoire.	Prepara una scheda solo con un sito aperto. Usa più memoria.
+Показывать приветствие	Show greeting	Показувати привітання	Mostrar saludo	Afficher le message d’accueil	Mostra saluto
+Начать работу	Get started	Почати роботу	Empezar	Commencer	Inizia
+Перенести данные из другого браузера	Transfer data from another browser	Перенести дані з іншого браузера	Transferir datos de otro navegador	Transférer les données d’un autre navigateur	Trasferisci dati da un altro browser
+Масштаб новых страниц	New page zoom	Масштаб нових сторінок	Zoom de páginas nuevas	Zoom des nouvelles pages	Zoom nuove pagine
+Запрашивать тёмную тему сайтов	Request dark theme on websites	Запитувати темну тему сайтів	Solicitar tema oscuro a los sitios	Demander le thème sombre aux sites	Richiedi tema scuro ai siti
+Анимации	Animations	Анімації	Animaciones	Animations	Animazioni
+Выкл. в Windows	Disabled in Windows	Вимкнено у Windows	Desactivadas en Windows	Désactivées dans Windows	Disattivate in Windows
+Повторить настройку первого запуска	Run setup again	Повторити початкове налаштування	Repetir configuración inicial	Relancer la configuration initiale	Ripeti configurazione iniziale
+Часы и дата	Clock and date	Годинник і дата	Reloj y fecha	Horloge et date	Orologio e data
+Таймер фокусировки	Focus timer	Таймер зосередження	Temporizador de concentración	Minuteur de concentration	Timer concentrazione
+Длительность в минутах	Duration in minutes	Тривалість у хвилинах	Duración en minutos	Durée en minutes	Durata in minuti
+Быстрые ссылки	Shortcuts	Швидкі посилання	Accesos directos	Raccourcis	Scorciatoie
+Показывать логотип	Show logo	Показувати логотип	Mostrar logotipo	Afficher le logo	Mostra logo
+Выбрать свою картинку…	Choose your own image…	Вибрати своє зображення…	Elegir una imagen…	Choisir une image…	Scegli immagine…
+Вернуть стандартную картинку	Restore default image	Відновити стандартне зображення	Restaurar imagen predeterminada	Rétablir l’image par défaut	Ripristina immagine predefinita
+Сон через	Sleep after	Сон через	Suspender tras	Veille après	Sospendi dopo
+Вкладки с музыкой, загрузками или открывающейся страницей остаются активными.	Tabs playing audio, downloading or loading a page stay active.	Вкладки зі звуком, завантаженнями чи відкриттям сторінки залишаються активними.	Las pestañas con audio, descargas o páginas en carga siguen activas.	Les onglets avec du son, des téléchargements ou un chargement restent actifs.	Le schede con audio, download o caricamenti restano attive.
+Записывать историю	Save history	Зберігати історію	Guardar historial	Conserver l’historique	Salva cronologia
+Лимит новых записей истории	History limit	Ліміт записів історії	Límite del historial	Limite de l’historique	Limite cronologia
+Строгая защита от отслеживания	Strict tracking prevention	Суворий захист від стеження	Protección estricta contra el rastreo	Protection stricte contre le pistage	Protezione rigorosa dal tracciamento
+Строгий режим может нарушить работу некоторых сайтов.	Some sites may break in strict mode.	У суворому режимі деякі сайти можуть працювати некоректно.	El modo estricto puede afectar a algunos sitios.	Le mode strict peut perturber certains sites.	Alcuni siti potrebbero non funzionare in modalità rigorosa.
+Очистить cookie и кеш сайтов	Clear cookies and cache	Очистити cookie та кеш	Borrar cookies y caché	Effacer les cookies et le cache	Cancella cookie e cache
+Шифрование профиля	Profile encryption	Шифрування профілю	Cifrado de perfil	Chiffrement du profil	Cifratura profilo
+Заметки, история, закладки и настройки привязаны к вашей учётной записи Windows. Картинка и данные сайтов хранятся отдельно.	Notes, history, bookmarks and settings are tied to your Windows account. Artwork and site data are stored separately.	Нотатки, історія, закладки й налаштування прив’язані до вашого облікового запису Windows. Зображення та дані сайтів зберігаються окремо.	Notas, historial, marcadores y ajustes están vinculados a tu cuenta de Windows. Imagen y datos de sitios se guardan aparte.	Notes, historique, favoris et réglages sont liés à votre compte Windows. L’image et les données des sites sont stockées séparément.	Note, cronologia, preferiti e impostazioni sono legati al tuo account Windows. Immagine e dati dei siti sono salvati separatamente.
+Очистить cookie и кеш? Потребуется снова войти на сайты.	Clear cookies and cache? You will need to sign in again.	Очистити cookie та кеш? Доведеться знову ввійти на сайти.	¿Borrar cookies y caché? Tendrás que volver a iniciar sesión.	Effacer les cookies et le cache ? Vous devrez vous reconnecter.	Cancellare cookie e cache? Dovrai accedere di nuovo.
+Готово	Done	Готово	Listo	Terminé	Fatto
+Операция не удалась.	Operation failed.	Не вдалося виконати дію.	La operación falló.	Échec de l’opération.	Operazione non riuscita.
+Версия	Version	Версія	Versión	Version	Versione
+Текст заметки	Note text	Текст нотатки	Texto de nota	Texte de la note	Testo della nota
+Новая заметка	New note	Нова нотатка	Nueva nota	Nouvelle note	Nuova nota
+Вставить адрес страницы	Insert page address	Вставити адресу сторінки	Insertar dirección de página	Insérer l’adresse de la page	Inserisci indirizzo pagina
+Удалить	Delete	Видалити	Eliminar	Supprimer	Elimina
+Автосохранение   ·   Windows DPAPI	Autosave   ·   Windows DPAPI	Автозбереження   ·   Windows DPAPI	Autoguardado   ·   Windows DPAPI	Sauvegarde auto   ·   Windows DPAPI	Salvataggio auto   ·   Windows DPAPI
+Удалить заметку?	Delete this note?	Видалити нотатку?	¿Eliminar nota?	Supprimer la note ?	Eliminare la nota?
+Формы откроются на GitHub. Решение об отправке принимаете вы.	Forms open on GitHub. You decide whether to submit.	Форми відкриються на GitHub. Ви вирішуєте, чи надсилати їх.	Los formularios se abren en GitHub. Tú decides si enviarlos.	Les formulaires s’ouvrent sur GitHub. Vous choisissez de les envoyer.	I moduli si aprono su GitHub. Decidi tu se inviarli.
+Укажите адрес репозитория в формате owner/repo.	Enter the repository as owner/repo.	Укажіть репозиторій у форматі owner/repo.	Indica el repositorio como owner/repo.	Indiquez le dépôt au format owner/repo.	Indica il repository nel formato owner/repo.
+Предложить функцию	Suggest a feature	Запропонувати функцію	Sugerir función	Proposer une fonction	Proponi funzione
+Сообщить об ошибке	Report a bug	Повідомити про помилку	Informar de un error	Signaler un bug	Segnala errore
+Обсуждения	Discussions	Обговорення	Debates	Discussions	Discussioni
+Каталоги для просмотра. Установка из папки с manifest.json. Поддерживаются совместимые расширения Chromium, файлы XPI не запускаются.	Browse catalogs here. Install compatible Chromium extensions from a folder with manifest.json. XPI is unsupported.	Каталоги для перегляду. Встановлюйте сумісні розширення Chromium з папки з manifest.json. XPI не підтримується.	Catálogos de consulta. Instala extensiones Chromium compatibles desde una carpeta con manifest.json. No se admite XPI.	Catalogues à consulter. Installez les extensions Chromium compatibles depuis un dossier avec manifest.json. XPI non pris en charge.	Cataloghi da consultare. Installa estensioni Chromium compatibili da una cartella con manifest.json. XPI non supportato.
+Установить из папки…	Install from folder…	Встановити з папки…	Instalar desde carpeta…	Installer depuis un dossier…	Installa da cartella…
+Оставьте папку на месте. Некоторые функции расширений, включая кнопки панели, могут быть недоступны.	Keep the folder in place. Some features, including toolbar buttons, may be unavailable.	Не переміщуйте папку. Деякі функції, зокрема кнопки панелі, можуть бути недоступними.	No muevas la carpeta. Algunas funciones y botones pueden no estar disponibles.	Ne déplacez pas le dossier. Certaines fonctions et certains boutons peuvent être indisponibles.	Non spostare la cartella. Alcune funzioni e pulsanti potrebbero non essere disponibili.
+Загрузка…	Loading…	Завантаження…	Cargando…	Chargement…	Caricamento…
+Расширений пока нет	No extensions yet	Розширень поки немає	Sin extensiones	Aucune extension	Nessuna estensione
+Отключить	Disable	Вимкнути	Desactivar	Désactiver	Disattiva
+Включить	Enable	Увімкнути	Activar	Activer	Attiva
+Не удалось открыть менеджер. Обновите WebView2.	Manager unavailable. Update WebView2.	Менеджер недоступний. Оновіть WebView2.	Gestor no disponible. Actualiza WebView2.	Gestionnaire indisponible. Mettez WebView2 à jour.	Gestione non disponibile. Aggiorna WebView2.
+Выберите manifest.json	Select manifest.json	Виберіть manifest.json	Elige manifest.json	Choisissez manifest.json	Scegli manifest.json
+Расширение может читать и менять данные сайтов. Продолжайте, только если доверяете источнику.	Extensions can read and change site data. Continue only if you trust the source.	Розширення може читати й змінювати дані сайтів. Продовжуйте лише якщо довіряєте джерелу.	La extensión puede leer y modificar datos. Continúa solo si confías en el origen.	L’extension peut lire et modifier les données des sites. Continuez uniquement si la source est fiable.	L’estensione può leggere e modificare i dati dei siti. Continua solo se ti fidi della fonte.
+Проверьте папку и совместимость расширения с WebView2.	Check the folder and WebView2 compatibility.	Перевірте папку та сумісність із WebView2.	Revisa la carpeta y la compatibilidad con WebView2.	Vérifiez le dossier et la compatibilité WebView2.	Verifica cartella e compatibilità WebView2.
+Закройте исходный браузер перед выбором базы. Для вкладок подойдёт TXT со ссылками по одной в строке. Пароли и cookie не переносятся.	Close the source browser before selecting its database. For tabs, use a TXT file with one URL per line. Passwords and cookies are not imported.	Закрийте вихідний браузер перед вибором бази. Для вкладок підійде TXT з однією адресою в рядку. Паролі й cookie не переносяться.	Cierra el navegador de origen antes de elegir la base. Para pestañas, usa TXT con una URL por línea. No se importan contraseñas ni cookies.	Fermez le navigateur source avant de choisir sa base. Pour les onglets, utilisez un fichier TXT avec une URL par ligne. Les mots de passe et cookies sont exclus.	Chiudi il browser di origine prima di scegliere il database. Per le schede usa un TXT con un URL per riga. Password e cookie non vengono importati.
+Импорт закладок	Import bookmarks	Імпорт закладок	Importar marcadores	Importer les favoris	Importa preferiti
+Импорт истории	Import history	Імпорт історії	Importar historial	Importer l’historique	Importa cronologia
+Добавить быстрые ссылки	Add shortcuts	Додати швидкі посилання	Añadir accesos directos	Ajouter des raccourcis	Aggiungi scorciatoie
+Открыть вкладки из файла	Open tabs from file	Відкрити вкладки з файлу	Abrir pestañas desde archivo	Ouvrir les onglets d’un fichier	Apri schede da file
+До 10 000 ссылок за раз. Вкладки открываются только после подтверждения. Существующие закладки сохраняются.	Up to 10,000 links at a time. Tabs open only after confirmation. Existing bookmarks are kept.	До 10 000 посилань за раз. Вкладки відкриються після підтвердження. Наявні закладки збережуться.	Hasta 10 000 enlaces por vez. Las pestañas se abren tras confirmar. Se conservan tus marcadores.	Jusqu’à 10 000 liens à la fois. Les onglets s’ouvrent après confirmation. Les favoris existants sont conservés.	Fino a 10.000 link alla volta. Le schede si aprono dopo la conferma. I preferiti esistenti restano.
+Нет новых ссылок или достигнут лимит.	No new links or limit reached.	Немає нових посилань або досягнуто ліміту.	Sin enlaces nuevos o límite alcanzado.	Aucun nouveau lien ou limite atteinte.	Nessun nuovo link o limite raggiunto.
+Найдено ссылок: {0}. Добавить {1}?	Found {0} links. Add {1}?	Знайдено посилань: {0}. Додати {1}?	Se encontraron {0} enlaces. ¿Añadir {1}?	{0} liens trouvés. En ajouter {1} ?	Trovati {0} link. Aggiungerne {1}?
+Не удалось прочитать файл. Проверьте формат и закройте исходный браузер.	Cannot read file. Check format and close the source browser.	Не вдалося прочитати файл. Перевірте формат і закрийте вихідний браузер.	No se puede leer el archivo. Revisa el formato y cierra el navegador de origen.	Lecture impossible. Vérifiez le format et fermez le navigateur source.	Lettura non riuscita. Controlla il formato e chiudi il browser di origine.
+Время вышло. Пора отдохнуть!	Time’s up. Take a break!	Час вийшов. Час відпочити!	¡Es hora de descansar!	C’est l’heure de la pause !	È ora di fare una pausa!
+Доброй ночи	Good night	Доброї ночі	Buenas noches	Bonsoir	Buonanotte
+Доброе утро	Good morning	Доброго ранку	Buenos días	Bonjour	Buongiorno
+Добрый день	Good afternoon	Добрий день	Buenas tardes	Bonjour	Buon pomeriggio
+Добрый вечер	Good evening	Добрий вечір	Buenas noches	Bonsoir	Buonasera
+Пауза	Pause	Пауза	Pausa	Pause	Pausa
+Запустить таймер	Start timer	Запустити таймер	Iniciar temporizador	Démarrer le minuteur	Avvia timer
+Сбросить таймер	Reset timer	Скинути таймер	Reiniciar temporizador	Réinitialiser le minuteur	Azzera timer
+Поиск в {0} или адрес сайта	Search {0} or enter address	Пошук у {0} або адреса сайту	Buscar en {0} o escribir dirección	Rechercher sur {0} ou entrer une adresse	Cerca su {0} o inserisci indirizzo
+Открываем страницу…	Opening page…	Відкриваємо сторінку…	Abriendo página…	Ouverture de la page…	Apertura pagina…
+Повторить	Retry	Повторити	Reintentar	Réessayer	Riprova
+Перезагрузить	Reload	Перезавантажити	Recargar	Actualiser	Ricarica
+Совместимые настройки не найдены.	No compatible settings found.	Сумісні налаштування не знайдено.	No se encontraron ajustes compatibles.	Aucun paramètre compatible trouvé.	Nessuna impostazione compatibile trovata.
+Настройки из Preferences или prefs.js	Settings from Preferences or prefs.js	Налаштування з Preferences або prefs.js	Ajustes de Preferences o prefs.js	Réglages de Preferences ou prefs.js	Impostazioni da Preferences o prefs.js
+Приветствие и подсветку фар можно повторить кнопкой под фото.	Use the button below the photo to replay the welcome and lights.	Повторіть привітання й підсвічування фар кнопкою під фото.	Usa el botón bajo la foto para repetir el saludo y las luces.	Le bouton sous la photo relance l’accueil et l’éclairage.	Il pulsante sotto la foto ripete il saluto e l’accensione dei fari.
+Эффекты можно включить только для BrowseTIN.	You can enable effects just for BrowseTIN.	Ефекти можна ввімкнути лише для BrowseTIN.	Puedes activar los efectos solo para BrowseTIN.	Vous pouvez activer les effets pour BrowseTIN uniquement.	Puoi attivare gli effetti solo per BrowseTIN.
+Показать установленные расширения	Show installed extensions	Показати встановлені розширення	Mostrar extensiones instaladas	Afficher les extensions installées	Mostra estensioni installate
+Изменить время	Change duration	Змінити час	Cambiar duración	Modifier la durée	Modifica durata
+Минус минута	Subtract one minute	Мінус хвилина	Restar un minuto	Retirer une minute	Togli un minuto
+Плюс минута	Add one minute	Плюс хвилина	Sumar un minuto	Ajouter une minute	Aggiungi un minuto
+Введите время от 00:01 до 180:00.	Enter a time from 00:01 to 180:00.	Введіть час від 00:01 до 180:00.	Escribe un tiempo entre 00:01 y 180:00.	Saisissez une durée de 00:01 à 180:00.	Inserisci una durata tra 00:01 e 180:00.
+Смена времени остановит текущий отсчёт.	Changing the duration stops the current countdown.	Зміна часу зупинить поточний відлік.	Cambiar la duración detendrá la cuenta actual.	Changer la durée arrêtera le décompte en cours.	Modificare la durata ferma il conto alla rovescia.
+Введите минуты или ММ:СС, например 7 или 07:30.	Enter minutes or MM:SS, such as 7 or 07:30.	Введіть хвилини або ХХ:СС, наприклад 7 або 07:30.	Escribe minutos o MM:SS, por ejemplo 7 o 07:30.	Saisissez des minutes ou MM:SS, par exemple 7 ou 07:30.	Inserisci minuti o MM:SS, per esempio 7 o 07:30.
+Повторить анимацию	Replay animation	Повторити анімацію	Repetir animación	Rejouer l’animation	Ripeti animazione
