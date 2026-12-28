@@ -140,14 +140,54 @@ namespace BrowseTIN
         }
     }
 
+    // A profile is read only after the user selects its folder and categories.
+    // Known filenames are used; no directory scan, password/cookie files or source writes.
+    internal sealed class ProfileImportBatch
+    {
+        public readonly List<Link> Bookmarks=new List<Link>(), History=new List<Link>();
+        public readonly List<string> Warnings=new List<string>();
+        public ImportOptions Options;
+        public static ProfileImportBatch Read(string folder,bool firefox,bool bookmarks,bool history,bool settings)
+        {
+            var batch=new ProfileImportBatch();
+            string bookmarksFile=Path.Combine(folder,firefox?"places.sqlite":"Bookmarks");
+            string historyFile=Path.Combine(folder,firefox?"places.sqlite":"History");
+            string optionsFile=Path.Combine(folder,firefox?"prefs.js":"Preferences");
+            if(bookmarks) batch.ReadLinks(bookmarksFile,false,batch.Bookmarks);
+            if(history) batch.ReadLinks(historyFile,true,batch.History);
+            if(settings)
+            {
+                if(!File.Exists(optionsFile)) batch.Warnings.Add(Path.GetFileName(optionsFile)+": "+L.T("файл не найден"));
+                else try { batch.Options=ImportOptions.Read(optionsFile); }
+                catch(Exception ex) { batch.Warnings.Add(Path.GetFileName(optionsFile)+": "+ex.GetType().Name); }
+            }
+            return batch;
+        }
+        void ReadLinks(string path,bool history,List<Link> result)
+        {
+            if(!File.Exists(path)) { Warnings.Add(Path.GetFileName(path)+": "+L.T("файл не найден")); return; }
+            try { result.AddRange(Transfer.Read(new[]{path},history).Links); }
+            catch(Exception ex) { Warnings.Add(Path.GetFileName(path)+": "+ex.GetType().Name); }
+        }
+    }
+
     internal sealed partial class Browser
     {
         sealed partial class Studio
         {
             void Import()
             {
-                Hint("Chrome, Edge, Brave, Firefox   ·   HTML, Bookmarks, JSON, CSV, TXT, History, places.sqlite",2);
-                Hint(L.T("Закройте исходный браузер перед выбором базы. Для вкладок подойдёт TXT со ссылками по одной в строке. Пароли и cookie не переносятся."),3);
+                Hint(L.T("Импорт из профиля: закройте исходный браузер, выберите папку профиля и нужные категории. Исходные данные не изменятся."),3);
+                string local=Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+                string roaming=Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
+                string[] names={"Google Chrome","Microsoft Edge","Brave","Mozilla Firefox","Waterfox"};
+                string[] paths={Path.Combine(local,@"Google\Chrome\User Data"),Path.Combine(local,@"Microsoft\Edge\User Data"),Path.Combine(local,@"BraveSoftware\Brave-Browser\User Data"),Path.Combine(roaming,@"Mozilla\Firefox\Profiles"),Path.Combine(roaming,@"Waterfox\Profiles")};
+                for(int i=0;i<names.Length;i++)
+                {
+                    int index=i;
+                    Row(names[i]+"   →",delegate { ImportProfile(names[index],paths[index],index>=3); },i==0);
+                }
+                Hint(L.T("Или импортируйте отдельный файл: HTML, Bookmarks, JSON, CSV, TXT, History, places.sqlite. Пароли, cookie и сеансы не переносятся."),3);
                 Row(L.T("Импорт закладок"),delegate { ReadImport(0); },true);
                 Row(L.T("Импорт истории"),delegate { ReadImport(1); });
                 Row(L.T("Добавить быстрые ссылки"),delegate { ReadImport(2); });
@@ -155,6 +195,94 @@ namespace BrowseTIN
                 Row(L.T("Настройки из Preferences или prefs.js"),ReadOptions);
                 Hint(L.T("До 10 000 ссылок за раз. Вкладки открываются только после подтверждения. Существующие закладки сохраняются."),3);
             }
+            bool ChooseCategories(string browser,out bool bookmarks,out bool history,out bool settings)
+            {
+                bookmarks=history=settings=false;
+                using(var dialog=new Form { Text=browser+"  ·  "+L.T("Импорт данных"),StartPosition=FormStartPosition.CenterParent,
+                    ClientSize=new System.Drawing.Size(P(400),P(220)),BackColor=Art.Gray(25),ForeColor=System.Drawing.Color.White,
+                    FormBorderStyle=FormBorderStyle.FixedDialog,AutoScaleMode=AutoScaleMode.None,MaximizeBox=false,MinimizeBox=false,ShowInTaskbar=false })
+                {
+                    var categories=new CheckedListBox { CheckOnClick=true,BackColor=Art.Gray(25),ForeColor=System.Drawing.Color.White,BorderStyle=BorderStyle.None,Font=Font };
+                    categories.Items.Add(L.T("Закладки"),true);
+                    categories.Items.Add(L.T("История"),false);
+                    categories.Items.Add(L.T("Настройки из Preferences или prefs.js"),false);
+                    categories.SetBounds(P(15),P(15),P(370),P(130)); dialog.Controls.Add(categories);
+                    var go=new Button { Text=L.T("Далее"),DialogResult=DialogResult.OK,ForeColor=System.Drawing.Color.Black };
+                    go.SetBounds(P(200),P(165),P(180),P(40));dialog.Controls.Add(go);
+                    var cancel=new Button { Text=L.T("Отмена"),DialogResult=DialogResult.Cancel,ForeColor=System.Drawing.Color.Black };
+                    cancel.SetBounds(P(15),P(165),P(175),P(40));dialog.Controls.Add(cancel);
+                    dialog.AcceptButton=go;dialog.CancelButton=cancel;
+                    if(dialog.ShowDialog(this)!=DialogResult.OK) return false;
+                    bookmarks=categories.GetItemChecked(0);
+                    history=categories.GetItemChecked(1);
+                    settings=categories.GetItemChecked(2);
+                    return bookmarks||history||settings;
+                }
+            }
+
+            async void ImportProfile(string browser,string initial,bool firefox)
+            {
+                if (b.readOnly) { Alert(L.T("Не удалось прочитать настройки. Старый файл сохранён, изменения временные.")); return; }
+                string folder;
+                using(var picker=new FolderBrowserDialog { ShowNewFolderButton=false,Description=browser+"  ·  "+
+                    L.T(firefox?"Выберите папку конкретного профиля, где находятся places.sqlite и prefs.js.":"Выберите Default, Profile 1 или папку конкретного профиля с файлами Bookmarks, History, Preferences.") })
+                {
+                    if(Directory.Exists(initial))
+                    {
+                        picker.SelectedPath=initial;
+                        try {
+                            if(!firefox && Directory.Exists(Path.Combine(initial,"Default"))) picker.SelectedPath=Path.Combine(initial,"Default");
+                            else if(firefox) {
+                                var profiles=Directory.GetDirectories(initial).Where(x=>File.Exists(Path.Combine(x,"places.sqlite")) || File.Exists(Path.Combine(x,"prefs.js"))).Take(2).ToArray();
+                                if(profiles.Length==1) picker.SelectedPath=profiles[0];
+                            }
+                        } catch(Exception) { }
+                    }
+                    if(picker.ShowDialog(this)!=DialogResult.OK) return;
+                    folder=picker.SelectedPath;
+                }
+                bool bookmarks,history,settings;
+                if(!ChooseCategories(browser,out bookmarks,out history,out settings)) return;
+                busy=true;
+                try
+                {
+                    var data=await Task.Run(()=>ProfileImportBatch.Read(folder,firefox,bookmarks,history,settings));
+                    var existing=new HashSet<string>(p.Bookmarks.Select(l=>l.Url),StringComparer.Ordinal);
+                    var fresh=data.Bookmarks.Where(l=>existing.Add(l.Url)).Take(Math.Max(0,10000-p.Bookmarks.Count)).ToList();
+                    existing=new HashSet<string>(p.History.Select(l=>l.Url),StringComparer.Ordinal);
+                    var visits=data.History.Where(l=>existing.Add(l.Url)).Take(Math.Max(0,5000-p.History.Count)).ToList();
+                    var opt=data.Options;
+                    existing=new HashSet<string>(p.Bookmarks.Select(l=>l.Url).Concat(fresh.Select(l=>l.Url)),StringComparer.Ordinal);
+                    var sites=opt==null?new List<string>():opt.Sites.Where(url=>existing.Add(url)).Take(Math.Max(0,Math.Min(100,10000-p.Bookmarks.Count-fresh.Count))).ToList();
+                    var lines=new List<string> {browser, L.T("Закладки")+": "+fresh.Count+" / "+data.Bookmarks.Count,
+                        L.T("История")+": "+visits.Count+" / "+data.History.Count};
+                    lines.AddRange(fresh.Take(3).Select(l=>Short(l.Url)));
+                    if(opt!=null)
+                    {
+                        if(opt.Locale!=null) lines.Add(L.T("Язык интерфейса")+": "+L.Names[Array.IndexOf(L.Codes,opt.Locale)]);
+                        if(opt.Engine!=null) lines.Add(L.T("Поисковая система")+": "+opt.Engine);
+                        if(sites.Count>0) lines.Add(L.T("Стартовые страницы в закладки")+": "+sites.Count);
+                    }
+                    if(data.Warnings.Count>0) lines.AddRange(data.Warnings);
+                    if(fresh.Count==0 && visits.Count==0 && sites.Count==0 && (opt==null || (opt.Engine==null && opt.Locale==null)))
+                    { Alert(String.Join(Environment.NewLine,lines)+Environment.NewLine+L.T("Нет новых ссылок или достигнут лимит.")); return; }
+                    if(!Confirm(String.Join(Environment.NewLine,lines)+Environment.NewLine+L.T("Сохранить")+"?")) return;
+                    p.Bookmarks.AddRange(fresh);
+                    p.History.AddRange(visits);
+                    foreach(var url in sites) p.Bookmarks.Add(new Link(new Uri(url).Host,url));
+                    if(p.History.Count>p.HistorySize) p.HistorySize=p.History.Count<=500?500:5000;
+                    if(opt!=null && opt.Locale!=null) p.Locale=opt.Locale;
+                    if(opt!=null && opt.Engine!=null) p.Engine=opt.Engine;
+                    b.Changed();
+                    b.Flush();
+                    Alert(b.dirty?L.T("Не удалось сохранить настройки на диске."):L.T("Готово"));
+                    busy=false;
+                    Close();
+                }
+                catch(Exception) { Alert(L.T("Не удалось прочитать файл. Проверьте формат и закройте исходный браузер.")); }
+                finally { busy=false; }
+            }
+
             async void ReadImport(int destination)
             {
                 if (b.readOnly) { Alert(L.T("Не удалось прочитать настройки. Старый файл сохранён, изменения временные.")); return; }

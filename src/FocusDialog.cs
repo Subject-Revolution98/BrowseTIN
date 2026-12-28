@@ -32,7 +32,8 @@ namespace BrowseTIN
 
         void SetDuration(int seconds)
         {
-            if (seconds<1 || seconds>10800 || Duration==seconds) return;
+            if (seconds<1 || seconds>10800) return;
+            if (Duration==seconds) { if (timerCompleted) ResetFocus(); return; }
             prefs.FocusMinutes=seconds/60;
             prefs.FocusRemainder=seconds%60;
             ResetFocus();

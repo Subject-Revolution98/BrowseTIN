@@ -7,7 +7,24 @@ namespace BrowseTIN
 {
     internal static class Art
     {
-        public static Color Gray(int v) { return Color.FromArgb(v,v,v); }
+        public static Color Accent=Color.FromArgb(255,133,151);
+        static Color surface=Color.Black;
+        public static void SetTheme(string accent,string tint)
+        {
+            Accent=ThemeColors.Parse(accent,"#FF8597");
+            // Keep selection and status indicators legible with very dark choices.
+            if (Accent.GetBrightness()<.34f)
+                Accent=Color.FromArgb((Accent.R+255)/2,(Accent.G+255)/2,(Accent.B+255)/2);
+            surface=ThemeColors.Parse(tint,"#000000");
+        }
+        public static Color Gray(int v)
+        {
+            // Only tint dark UI surfaces. Light text retains its original contrast.
+            if (v>=91 || surface.ToArgb()==Color.Black.ToArgb()) return Color.FromArgb(v,v,v);
+            float k=(91-v)/91f*.22f;
+            return Color.FromArgb(Math.Min(255,v+(int)(surface.R*k)),
+                Math.Min(255,v+(int)(surface.G*k)),Math.Min(255,v+(int)(surface.B*k)));
+        }
         public static GraphicsPath Shape(float x, float y, float w, float h, float r)
         {
             var p = new GraphicsPath();

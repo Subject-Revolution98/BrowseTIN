@@ -3,15 +3,16 @@ using System.IO;
 using System.Reflection;
 using System.Windows.Forms;
 
-[assembly: AssemblyTitle("BrowseTIN")]
+[assembly: AssemblyTitle("BrowseTIN 0.3.2beta")]
 [assembly: AssemblyProduct("BrowseTIN")]
-[assembly: AssemblyVersion("0.3.1.0")]
-[assembly: AssemblyFileVersion("0.3.1.0")]
+[assembly: AssemblyVersion("0.3.2.0")]
+[assembly: AssemblyFileVersion("0.3.2.0")]
 
 namespace BrowseTIN
 {
     internal static class Program
     {
+        internal const string ReleaseName="0.3.2beta";
         [STAThread]
         static void Main()
         {

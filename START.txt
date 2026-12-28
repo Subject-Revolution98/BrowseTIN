@@ -1,4 +1,4 @@
-BrowseTIN 0.3.1   /   Windows x64
+BrowseTIN 0.3.2beta   /   Windows x64
 
 Распакуйте весь архив и запустите BrowseTIN.exe.
 Перед запуском закройте предыдущую версию BrowseTIN.

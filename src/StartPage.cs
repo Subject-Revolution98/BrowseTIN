@@ -13,7 +13,7 @@ namespace BrowseTIN
     {
         Bitmap banner;
         RectangleF photo;
-        int bannerWidth, bannerTop;
+        int bannerWidth, bannerTop, bannerArtworkLimit;
         string CustomFile { get { return Path.Combine(root,"cover.jpg"); } }
 
         void DropBanner()
@@ -26,9 +26,10 @@ namespace BrowseTIN
             bannerTop=searchTop-76-logoHeight;
             bannerWidth=Math.Min(W-8,Math.Max(496,(int)(logoHeight*2.25f)));
             var dimensions=new Size(Px(bannerWidth),Px(logoHeight+54));
-            if (banner!=null && banner.Size==dimensions) return;
+            if (banner!=null && banner.Size==dimensions && bannerArtworkLimit==artworkLimit) return;
             DropBanner();
             banner=new Bitmap(dimensions.Width,dimensions.Height,PixelFormat.Format32bppPArgb);
+            bannerArtworkLimit=artworkLimit;
             using (var g=Graphics.FromImage(banner))
             {
                 g.Clear(Color.Black);
@@ -44,7 +45,7 @@ namespace BrowseTIN
                         {
                             using (var image=new Bitmap(CustomFile))
                             {
-                                float ratio=Math.Min((logoHeight-14f)/image.Height,(bannerWidth-30f)/image.Width);
+                                float ratio=Math.Min(Math.Max(1,logoHeight-14f)/image.Height,Math.Min(bannerWidth-30f,artworkLimit)/image.Width);
                                 float w=ratio*image.Width,h=ratio*image.Height;
                                 var rect=new RectangleF(center-w/2,(logoHeight-14-h)/2,w,h);
                                 using (var mask=Art.Shape(rect.X,rect.Y,w,h,16))
@@ -62,7 +63,7 @@ namespace BrowseTIN
                         using (var stream=Assembly.GetExecutingAssembly().GetManifestResourceStream("night.jpg"))
                         using (var image=Image.FromStream(stream))
                         {
-                            float width=Math.Min(bannerWidth-2,logoHeight*2.14f);
+                            float width=Math.Min(artworkLimit,Math.Min(bannerWidth-2,logoHeight*2.14f));
                             float height=width*image.Height/image.Width;
                             photo=new RectangleF(center-width/2,logoHeight-height*.837f,width,height);
                             g.DrawImage(image,photo);
@@ -150,7 +151,7 @@ namespace BrowseTIN
             if (clip.Top<Px(searchTop-20)) DrawBanner(g);
             if (prefs.ShowArtwork && !prefs.CustomImage && Animated)
             {
-                int w=Math.Min(480,(int)(logoHeight*1.42f));
+                int w=Math.Min(artworkLimit,Math.Min(480,(int)(logoHeight*1.42f)));
                 Area(cx-w/2,searchTop-76-logoHeight*.74f,w,logoHeight*.70f,"",Ignite);
             }
             DrawWidgets(g);
@@ -186,14 +187,13 @@ namespace BrowseTIN
                 Art.Box(g,W-158,fy-17,134,34,10,tune?36:17,tune?75:46);
                 Art.Icon(g,"tune",W-135,fy,17,207);
                 Art.Label(g,L.T("Настроить"),W-116,fy-15,92,30,14,218);
-                int tone=Over(cx-97,fy-18,194,36)?223:131;
-                Art.Label(g,L.T("Быстрый поиск"),cx-84,fy-14,115,28,13,tone);
-                Art.Box(g,cx+23,fy-11,53,22,5,12,tone/3);
-                Art.Label(g,"Ctrl K",cx+23,fy-12,53,24,12,tone,true,"Consolas");
+                bool dash=Over(cx-91,fy-18,182,36);
+                Art.Box(g,cx-91,fy-17,182,34,10,dash?36:17,dash?75:46);
+                Art.Label(g,L.T("Виджеты") + "  ·  " + EnabledWidgetCount(),cx-86,fy-16,172,32,14,dash?255:218,true);
             }
             Area(20,fy-16,220,32,L.T("Режим сна и использование памяти"),SleepMenu,MemoryReport);
             Area(W-164,fy-18,140,36,L.T("Настройки новой вкладки"),delegate { StudioPage(Section.Home); });
-            Area(cx-97,fy-18,194,36,L.T("Вкладки, закладки и история  (Ctrl+K)"),OpenFinder);
+            Area(cx-91,fy-18,182,36,L.T("Виджеты"),OpenWidgets,OpenFinder);
         }
 
         static string Symbol(Link item)

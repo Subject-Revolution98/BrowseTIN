@@ -10,22 +10,24 @@ namespace BrowseTIN
         readonly Timer widgetTick=new Timer();
         long finishAt;
         int remaining;
-        bool running;
+        bool running, timerCompleted;
         long reveal=-1000;
 
         void ScheduleWidgets()
         {
             if (closing) return;
             widgetTick.Stop();
-            if (!running && (!Visible || Minimized || !active.Home || (!prefs.ShowClock && !prefs.Greet))) return;
+            bool homeVisible=Visible && !Minimized && active.Home;
+            bool showTime=homeVisible && (prefs.ShowClock || prefs.Greet);
+            if (!running && !showTime) return;
             var now=DateTime.Now;
-            int delay=60000-(now.Second*1000+now.Millisecond);
+            int delay=showTime ? 60000-(now.Second*1000+now.Millisecond) : 3600000;
             if (running)
             {
                 long ms=Math.Max(1,finishAt-clock.ElapsedMilliseconds);
-                delay=active.Home && !Minimized && prefs.ShowFocus ?
-                    (int)((ms-1)%1000)+6 : (int)Math.Min(3600000,ms);
-                if (active.Home && !Minimized && !prefs.ShowFocus) delay=Math.Min(delay,60000);
+                delay=(int)Math.Min(delay,ms);
+                if (homeVisible && prefs.ShowFocus)
+                    delay=Math.Min(delay,(int)((ms-1)%1000)+6);
             }
             widgetTick.Interval=Math.Max(40,delay);
             widgetTick.Start();
@@ -37,6 +39,7 @@ namespace BrowseTIN
             {
                 running=false;
                 remaining=0;
+                timerCompleted=true;
                 Notice(L.T("Время вышло. Пора отдохнуть!"));
             }
             if (active.Home && !Minimized) Invalidate(new Rectangle(0,Px(Header),Width,Px(110)));
@@ -46,14 +49,26 @@ namespace BrowseTIN
         int LeftSeconds()
         {
             if (running) return Math.Max(0,(int)Math.Ceiling((finishAt-clock.ElapsedMilliseconds)/1000.0));
-            return remaining>0 ? remaining : Duration;
+            return timerCompleted ? 0 : remaining>0 ? remaining : Duration;
         }
 
         void ToggleFocus()
         {
-            if (running) remaining=LeftSeconds();
-            else finishAt=clock.ElapsedMilliseconds+LeftSeconds()*1000L;
-            running=!running;
+            if (running)
+            {
+                // A click arriving at the deadline must not silently pause an
+                // already-finished timer or suppress the completion notice.
+                if (finishAt<=clock.ElapsedMilliseconds) { TickWidgets(); return; }
+                remaining=LeftSeconds();
+                running=false;
+            }
+            else
+            {
+                int seconds=timerCompleted ? Duration : LeftSeconds();
+                timerCompleted=false;
+                finishAt=clock.ElapsedMilliseconds+seconds*1000L;
+                running=true;
+            }
             TickWidgets();
         }
 
@@ -61,19 +76,28 @@ namespace BrowseTIN
         {
             running=false;
             remaining=0;
+            timerCompleted=false;
             TickWidgets();
         }
 
         void DrawWidgets(Graphics g)
         {
             var now=DateTime.Now;
-            int w=W<920 ? 160 : 238;
+            int w=WidgetWidth;
             int y=Header+22;
             if (prefs.ShowClock)
             {
                 Art.Label(g,now.ToString("HH:mm"),27,y-2,89,35,29,244,false,"Segoe UI Semibold");
-                string date=now.ToString("dd MMM",L.Culture);
-                Art.Label(g,date,114,y+6,w-70,27,14,164);
+                string date=now.ToString("dd MMMM",L.Culture);
+                // Reserve the whole remaining left column, fit long month names.
+                float dateWidth=w-70, dateSize=W<920?12:14;
+                using(var font=new Font("Segoe UI",dateSize,GraphicsUnit.Pixel))
+                {
+                    float measured=g.MeasureString(date,font).Width;
+                    if (measured>dateWidth) dateSize=Math.Max(8,(int)(dateSize*dateWidth/measured));
+                }
+                Art.Label(g,date,114,y+6,dateWidth,27,dateSize,164);
+                Area(114,y+6,dateWidth,27,date,null);
             }
             if (prefs.Greet)
             {
@@ -123,7 +147,9 @@ namespace BrowseTIN
                     }
                     else g.FillPolygon(Brushes.White,new[]{new Point(x+17,y+13),new Point(x+23,y+17),new Point(x+17,y+21)});
                 }
-                Art.Label(g,DurationText(seconds),x+35,y,62,34,16,edit?255:231,true,"Consolas");
+                Art.Label(g,DurationText(seconds),x+35,y,66,34,seconds>=6000?14:16,
+                    timerCompleted?255:edit?255:231,true,"Consolas");
+                if (timerCompleted) Art.Box(g,x+35,y+28,64,2,1,205,-1);
                 Art.Icon(g,"down",x+103,y+17,11,edit?255:160);
                 using (var pen=new Pen(Art.Gray(reset?255:165),1.45f))
                 {

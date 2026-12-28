@@ -65,8 +65,9 @@ namespace BrowseTIN
                         g.FillEllipse(ink,w-53+20*Knob,h/2-7,14,14);
                 }
                 if (Selected && Rail) using (var ink=new SolidBrush(Tail)) g.FillRectangle(ink,2,h/2-6,3,12);
-                Art.Label(g,Text,14,0,w-(Switch?82:Picker?48:28),h,14,!Enabled?113:Bright?14:Selected?254:225,
-                    Bright||CenterText,Selected||Bright?"Segoe UI Semibold":"Segoe UI");
+                float padding=CenterText && !Switch && !Picker && w<64 ? 3 : 14;
+                Art.Label(g,Text,padding,0,Math.Max(1,w-(Switch?82:Picker?48:2*padding)),h,14,
+                    !Enabled?113:Bright?14:Selected?254:225,Bright||CenterText,Selected||Bright?"Segoe UI Semibold":"Segoe UI");
             }
         }
 
@@ -76,6 +77,7 @@ namespace BrowseTIN
             readonly Preferences p;
             readonly float d;
             readonly Timer effect=new Timer { Interval=16 };
+            readonly ToolTip details=new ToolTip { InitialDelay=600, ReshowDelay=100, AutoPopDelay=7000 };
             readonly Stopwatch elapsed=Stopwatch.StartNew();
             Panel page;
             Section current;
@@ -121,7 +123,7 @@ namespace BrowseTIN
 
             protected override void Dispose(bool disposing)
             {
-                if (disposing) { effect.Dispose(); DropWelcome(); }
+                if (disposing) { details.Dispose(); effect.Dispose(); DropWelcome(); }
                 base.Dispose(disposing);
             }
 
@@ -147,7 +149,7 @@ namespace BrowseTIN
                 Art.Box(g,0,0,Side,High,0,8,-1);
                 Art.Box(g,0,0,877,High-1,0,-1,65);
                 Art.Wordmark(g,Side/2,33,21);
-                Art.Label(g,"v0.3.1   /   Windows x64",24,High-54,185,28,12,137,false,"Consolas");
+                Art.Label(g,"v"+Program.ReleaseName+"  /  Windows x64",24,High-54,185,28,12,137,false,"Consolas");
                 if (current==Section.Welcome) PaintWelcome(g);
             }
 
@@ -251,6 +253,7 @@ namespace BrowseTIN
             Tile Btn(Control box,string label,int x,int top,int w,int h,Action action,bool white=false)
             {
                 var tile=Put(box,new Tile { Dpi=d,Text=label,AccessibleName=label,Bright=white },x,top,w,h);
+                details.SetToolTip(tile,label);
                 tile.Click+=delegate { if (!busy) action(); };
                 return tile;
             }
@@ -306,7 +309,7 @@ namespace BrowseTIN
             {
                 Caption(label,3,y,286,39,15,219);
                 Tile pick=null;
-                int selected=Math.Max(0,value);
+                int selected=Math.Max(0,Math.Min(choices.Length-1,value));
                 pick=Btn(page,choices[selected],302,y+1,290,38,delegate {
                     var menu=new ContextMenuStrip {
                         BackColor=Art.Gray(24),ForeColor=Color.White,ShowImageMargin=false,
@@ -321,6 +324,7 @@ namespace BrowseTIN
                             selected=index;
                             pick.Text=choices[index];
                             pick.AccessibleName=label+"  "+pick.Text;
+                            details.SetToolTip(pick,pick.AccessibleName);
                             save(index);
                             b.Changed();
                         };
@@ -331,6 +335,7 @@ namespace BrowseTIN
                 });
                 pick.Picker=true;
                 pick.AccessibleName=label+"  "+pick.Text;
+                details.SetToolTip(pick,pick.AccessibleName);
                 y+=49;
             }
             Input Field(string label,string value,int length,Action<string> save)
@@ -365,6 +370,7 @@ namespace BrowseTIN
                 if (!fading) effect.Stop();
                 changing=null;
                 SuspendLayout();
+                details.RemoveAll();
                 while(Controls.Count>0) Controls[0].Dispose();
                 string[] sections={L.T("Основные"),L.T("Новая вкладка"),L.T("Быстродействие"),L.T("Приватность"),L.T("Заметки"),
                     L.T("Расширения"),L.T("Импорт данных"),L.T("Обратная связь"),L.T("О BrowseTIN"),L.T("Добро пожаловать!")};
@@ -383,6 +389,8 @@ namespace BrowseTIN
                 }
                 var close=Btn(this,"×",820,23,35,34,Close);
                 close.AccessibleName=L.T("Закрыть");
+                close.CenterText=true;
+                details.SetToolTip(close,close.AccessibleName);
                 if (s==Section.Welcome)
                 {
                     var repeat=Btn(this,L.T("Повторить анимацию"),14,474,198,40,PlayWelcome);
@@ -392,7 +400,7 @@ namespace BrowseTIN
                 }
                 else Put(this,new Label {Text=sections[(int)s],Font=new Font("Segoe UI Semibold",27*d,GraphicsUnit.Pixel),
                     ForeColor=Color.White,TextAlign=ContentAlignment.MiddleLeft},255,23,558,45);
-                page=Put(this,new Panel { AutoScroll=true },256,90,619,495);
+                page=Put(this,new Panel { AutoScroll=true },256,90,619,s==Section.Welcome?436:495);
                 page.SuspendLayout();
                 y=0;
                 switch (s)
@@ -408,6 +416,8 @@ namespace BrowseTIN
                     case Section.Extensions: ExtensionPage(); break;
                 }
                 page.ResumeLayout(true);
+                if (s==Section.Welcome)
+                    Btn(this,L.T("Начать работу"),256,540,594,46,delegate { p.Welcomed=true; Close(); },true).CenterText=true;
                 ResumeLayout(true);
                 if (selectedNav!=null && s!=Section.Notes) ActiveControl=selectedNav;
                 else if (s==Section.Welcome)
@@ -440,8 +450,8 @@ namespace BrowseTIN
                     });
                     Hint(L.T("Приветствие и подсветку фар можно повторить кнопкой под фото."));
                     Toggle(L.T("Показывать приветствие"),p.Greet,v=>p.Greet=v);
+                    Row(L.T("Выбрать виджеты"),delegate { b.ConfigureWidgets(this); });
                     y+=20;
-                    Row(L.T("Начать работу"),delegate { p.Welcomed=true; Close(); },true);
                     Row(L.T("Перенести данные из другого браузера"),delegate {
                         p.Welcomed=true;
                         b.Changed();
@@ -449,17 +459,19 @@ namespace BrowseTIN
                     });
                     return;
                 }
-                int[] zoom={75,90,100,110,125,150,175,200};
+                int[] zoom=new[]{50,75,90,100,110,125,150,175,200,p.DefaultZoom}.Distinct().OrderBy(v=>v).ToArray();
                 Picker(L.T("Масштаб новых страниц"),zoom.Select(v=>v+"%").ToArray(),Array.IndexOf(zoom,p.DefaultZoom),
                     i=>p.DefaultZoom=zoom[i]);
                 Toggle(L.T("Запрашивать тёмную тему сайтов"),p.DarkSites,v=>p.DarkSites=v);
                 Toggle(L.T("Анимации"),b.MotionAllowed,b.SetMotion);
+                ColorSettings();
                 if (!b.systemMotion) Hint(L.T("Эффекты можно включить только для BrowseTIN."),1);
                 y+=17;
                 Row(L.T("Повторить настройку первого запуска"),delegate { ShowPage(Section.Welcome); });
             }
             void Home()
             {
+                Row(L.T("Выбрать виджеты"),delegate { b.ConfigureWidgets(this); ShowPage(Section.Home); });
                 Toggle(L.T("Показывать приветствие"),p.Greet,v=>p.Greet=v);
                 Toggle(L.T("Часы и дата"),p.ShowClock,v=>p.ShowClock=v);
                 Toggle(L.T("Заметки"),p.ShowNotes,v=>p.ShowNotes=v);
@@ -470,9 +482,11 @@ namespace BrowseTIN
                     b.EditDuration(this);
                     duration.Text=DurationText(b.Duration);
                     duration.AccessibleName=L.T("Изменить время")+"  "+duration.Text;
+                    details.SetToolTip(duration,duration.AccessibleName);
                 });
                 duration.Picker=true;
                 duration.AccessibleName=L.T("Изменить время")+"  "+duration.Text;
+                details.SetToolTip(duration,duration.AccessibleName);
                 y+=49;
                 Toggle(L.T("Быстрые ссылки"),p.ShowLinks,v=>p.ShowLinks=v);
                 Toggle(L.T("Показывать логотип"),p.ShowArtwork,delegate(bool v){ p.ShowArtwork=v; b.DropBanner(); b.LayoutPage(); });
@@ -503,7 +517,29 @@ namespace BrowseTIN
                 Picker(L.T("Лимит новых записей истории"),limits.Select(v=>v.ToString()).ToArray(),Array.IndexOf(limits,p.HistorySize),
                     i=>p.HistorySize=limits[i]);
                 Toggle(L.T("Строгая защита от отслеживания"),p.StrictTracking,v=>p.StrictTracking=v);
-                Hint(L.T("Строгий режим может нарушить работу некоторых сайтов."),1);
+                Hint(L.T("Строгий режим блокирует трекеры, но не скрывает IP или DNS. Может нарушать работу сайтов."),3);
+                Toggle(L.T("Запрещать новые запросы доступа к устройствам"),p.BlockSensitivePermissions,v=>p.BlockSensitivePermissions=v);
+                Hint(L.T("Запрещает новые запросы камеры, микрофона, геолокации и чтения буфера. Не отзывает ранее выданные разрешения."),3);
+                y+=12;
+                Caption(L.T("Сеть и IP"),2,y,Wide,33,19,245); y+=42;
+                Hint(L.T("По умолчанию используются сетевые настройки Windows. VPN не входит в BrowseTIN."),2);
+                Line(L.T("Прокси текущего сеанса"),ProxyLabel(b.sessionProxy));
+                Line(L.T("Прокси после перезапуска"),ProxyLabel(p.ProxyEndpoint));
+                if (p.ProxyEndpoint!=b.sessionProxy)
+                    Hint(L.T("Для применения полностью закройте и снова запустите BrowseTIN."),2);
+                Row(L.T("Настроить свой прокси (экспериментально)"),EditProxy);
+                Row(L.T("Вернуть системный прокси"),delegate {
+                    if (!Confirm(L.T("Вернуть сетевые настройки Windows при следующем запуске?"))) return;
+                    p.ProxyEndpoint=""; b.Changed(); b.Flush(); ShowPage(Section.Privacy);
+                });
+                Hint(L.T("Прокси влияет на HTTP(S), не гарантирует отсутствие утечек DNS и WebRTC. Политики WebView2 могут переопределить флаги. Маршрут не проверен."),4);
+                y+=12;
+                Caption(L.T("Защищённый DNS"),2,y,Wide,33,19,245); y+=42;
+                Hint(L.T("Для шифрования DNS используйте DNS через HTTPS в Windows 11 или доверенный VPN. DNS через HTTPS не скрывает ваш IP. BrowseTIN не меняет DNS самостоятельно."),4);
+                Row(L.T("Открыть настройки сети Windows"),delegate {
+                    try { System.Diagnostics.Process.Start("ms-settings:network"); }
+                    catch (Exception) { Alert(L.T("Откройте в Windows: Параметры → Сеть и Интернет.")); }
+                });
                 Row(L.T("Очистить историю BrowseTIN"),delegate {
                     if (!Confirm(L.T("Удалить список посещённых страниц BrowseTIN и закрытых вкладок? Файлы сайтов и cookie сохранятся."))) return;
                     p.History.Clear();
@@ -515,6 +551,29 @@ namespace BrowseTIN
                 y+=9;
                 Line(L.T("Шифрование профиля"),"Windows DPAPI");
                 Hint(L.T("Заметки, история, закладки и настройки привязаны к вашей учётной записи Windows. Картинка и данные сайтов хранятся отдельно."),3);
+            }
+            string ProxyLabel(string value)
+            {
+                string normalized;
+                if (!NetworkPrivacy.TryProxy(value,out normalized)) return L.T("Некорректный адрес");
+                return normalized.Length==0?L.T("Системные настройки"):normalized;
+            }
+            void EditProxy()
+            {
+                string initial=String.IsNullOrEmpty(p.ProxyEndpoint)?"https://":p.ProxyEndpoint;
+                string value=Microsoft.VisualBasic.Interaction.InputBox(
+                    L.T("Введите адрес доверенного прокси: http://, https:// или socks5://, имя сервера и порт. Без логина и пароля."),
+                    L.T("Свой прокси"),initial);
+                if (String.IsNullOrWhiteSpace(value)) return;
+                string endpoint;
+                if (!NetworkPrivacy.TryProxy(value,out endpoint) || endpoint.Length==0)
+                {
+                    Alert(L.T("Некорректный адрес. Пример формата: https://proxy.example:443"));
+                    return;
+                }
+                if (!Confirm(L.T("Использовать этот прокси после перезапуска? Это экспериментальная настройка; сайты могут не загрузиться. Проверяйте маршрут самостоятельно."))) return;
+                p.ProxyEndpoint=endpoint;
+                b.Changed(); b.Flush(); ShowPage(Section.Privacy);
             }
             async void ClearSites()
             {
@@ -539,7 +598,7 @@ namespace BrowseTIN
                     Art.Wordmark(e.Graphics,Wide/2,34,36);
                 };
                 y=121;
-                Line(L.T("Версия"),"0.3.1   /   Windows x64");
+                Line(L.T("Версия"),Program.ReleaseName+"   /   Windows x64");
                 string runtime;
                 try { runtime=Microsoft.Web.WebView2.Core.CoreWebView2Environment.GetAvailableBrowserVersionString(); }
                 catch { runtime="—"; }

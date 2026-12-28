@@ -40,6 +40,7 @@ namespace BrowseTIN
         int firstTab;
 
         readonly bool testing;
+        readonly string sessionProxy;
         internal Browser(string profile,bool testMode=false)
         {
             testing=testMode;
@@ -51,7 +52,9 @@ namespace BrowseTIN
                 prefs = new Preferences();
                 readOnly = true;
             }
+            sessionProxy=prefs.ProxyEndpoint;
             L.Use(prefs.Locale);
+            Art.SetTheme(prefs.AccentColor,prefs.SurfaceColor);
             SetupWindow();
             widgetTick.Tick+=delegate { TickWidgets(); };
             saveTimer.Tick += delegate { SaveLater(); };
@@ -172,7 +175,7 @@ namespace BrowseTIN
             DismissFinder(false);
             tips.SetToolTip(this,"");
             Cursor=Cursors.Default;
-            address.Text = active.Url;
+            SetAddress(active.Url);
             Text = active.Title + "  —  BrowseTIN";
             LayoutPage();
             Invalidate();
@@ -320,7 +323,8 @@ namespace BrowseTIN
                     loaderReady = true;
                 }
                 engine = CoreWebView2Environment.CreateAsync(null, Path.Combine(root,"WebView2"),
-                    new CoreWebView2EnvironmentOptions { AreBrowserExtensionsEnabled=true });
+                    new CoreWebView2EnvironmentOptions { AreBrowserExtensionsEnabled=true,
+                        AdditionalBrowserArguments=NetworkPrivacy.BrowserArguments(sessionProxy) });
             }
             return engine;
         }
@@ -359,7 +363,7 @@ namespace BrowseTIN
                     UpdateTimer();
                 }
                 t.Web.Navigate(t.Pending);
-                if (t == active) FocusPage();
+                if (t == active && !addressEdited) FocusPage();
             }
             catch (Exception ex)
             {
@@ -398,13 +402,26 @@ namespace BrowseTIN
             w.Settings.IsGeneralAutofillEnabled = false;
             w.Settings.IsBuiltInErrorPageEnabled = true;
             Tune(w.Profile);
+            w.PermissionRequested += delegate(object sender, CoreWebView2PermissionRequestedEventArgs e) {
+                if (!prefs.BlockSensitivePermissions) return;
+                switch(e.PermissionKind)
+                {
+                    case CoreWebView2PermissionKind.Camera:
+                    case CoreWebView2PermissionKind.Microphone:
+                    case CoreWebView2PermissionKind.Geolocation:
+                    case CoreWebView2PermissionKind.ClipboardRead:
+                        e.SavesInProfile=false;
+                        e.State=CoreWebView2PermissionState.Deny;
+                        break;
+                }
+            };
 
             w.NavigationStarting += delegate(object sender, CoreWebView2NavigationStartingEventArgs e) {
                 if (!Address.IsWeb(e.Uri)) { e.Cancel = true; return; }
                 t.Navigation=e.NavigationId;
                 t.Busy = true;
                 t.Pending = e.Uri;
-                if (active == t) { address.Text = e.Uri; StartLoading(); }
+                if (active == t) { SyncAddress(e.Uri); StartLoading(); }
                 RefreshHeader();
             };
             w.LaunchingExternalUriScheme += delegate(object sender, CoreWebView2LaunchingExternalUriSchemeEventArgs e) {
@@ -418,7 +435,7 @@ namespace BrowseTIN
             w.SourceChanged += delegate {
                 if (!Address.IsWeb(w.Source)) return;
                 t.Url = w.Source;
-                if (active == t) { address.Text = t.Url; RefreshHeader(); }
+                if (active == t) { SyncAddress(t.Url); RefreshHeader(); }
             };
             w.HistoryChanged += delegate {
                 t.BackAvailable=w.CanGoBack;
@@ -440,7 +457,7 @@ namespace BrowseTIN
                     prefs.Visit(t.Title, t.Url);
                     Changed(true);
                 }
-                if (active == t) { address.Text = t.Url; Text = t.Title + "  —  BrowseTIN"; }
+                if (active == t) { SyncAddress(t.Url); Text = t.Title + "  —  BrowseTIN"; }
                 UpdateTimer();
                 RefreshHeader();
             };

@@ -26,7 +26,7 @@ namespace BrowseTIN
             prefs.AllowMotionOverride=on && !systemMotion;
             if (!on) StopMotion();
         }
-        static readonly Color Tail=Color.FromArgb(255,133,151);
+        static Color Tail { get { return Art.Accent; } }
 
         [DllImport("user32.dll",EntryPoint="SystemParametersInfoW")]
         static extern bool QuerySystem(uint action,uint parameter,out int value,uint flags);
@@ -180,7 +180,7 @@ namespace BrowseTIN
             float t=Animated ? Ease((now-switching)/210f):1;
             float len=(width-24)*t;
             if (busy) len=Animated?(width-24)*(0.16f+0.74f*Ease((now-loadStart)/2450f)):width-24;
-            using (var pen=new Pen(busy?Tail:Art.Gray(190),1.5f))
+            using (var pen=new Pen(Tail,1.5f))
                 g.DrawLine(pen,x+11,7,x+11+len,7);
         }
     }

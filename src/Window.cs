@@ -41,7 +41,21 @@ namespace BrowseTIN
         readonly ToolTip tips = new ToolTip { ShowAlways = true, InitialDelay = 450, ReshowDelay=100 };
         readonly ToolTip notice = new ToolTip { ShowAlways = true };
         float scale;
-        int cx, searchTop, searchWidth, logoHeight, quickTop;
+        int cx, searchTop, searchWidth, logoHeight, quickTop, artworkLimit;
+        bool addressEdited, settingAddress;
+        int WidgetWidth { get { return W<920 ? 160 : 238; } }
+
+        // Preserve intentional typing when an asynchronous navigation updates its URL.
+        void SetAddress(string value)
+        {
+            settingAddress=true;
+            try { address.Text=value??""; }
+            finally { settingAddress=false; addressEdited=false; }
+        }
+        void SyncAddress(string value)
+        {
+            if (!addressEdited) SetAddress(value);
+        }
         int W { get { return (int)(ClientSize.Width/scale); } }
         int H { get { return (int)(ClientSize.Height/scale); } }
         int Px(float n) { return (int)Math.Round(n*scale); }
@@ -100,6 +114,10 @@ namespace BrowseTIN
             InitMotion();
             address = new Input(13,14,scale) { Hint = L.T("Поиск или адрес сайта"), AccessibleName = L.T("Адресная строка") };
             search = new Input(21,16,scale) { AccessibleName = L.T("Поиск на новой вкладке") };
+            address.TextChanged+=delegate {
+                if (!settingAddress && address.Focused) addressEdited=true;
+            };
+            address.Leave+=delegate { if (active!=null && addressEdited) SetAddress(active.Url); };
             foreach (var box in new[] {address,search})
             {
                 box.Enter += delegate { InputFocusChanged(box); };
@@ -116,7 +134,7 @@ namespace BrowseTIN
                     {
                         e.SuppressKeyPress = true;
                         if (box == search) box.Clear();
-                        else { address.Text = active.Url; FocusPage(); }
+                        else { SetAddress(active.Url); FocusPage(); }
                     }
                 };
                 Controls.Add(box);
@@ -144,11 +162,26 @@ namespace BrowseTIN
             int room = H-Header;
             int available = room - (prefs.ShowLinks ? 322 : 210);
             logoHeight = prefs.ShowArtwork ? Math.Max(80, Math.Min(364, Math.Min(available, (int)(room*0.424)))) : 0;
-            if (prefs.Greet || prefs.ShowClock || prefs.ShowFocus || prefs.ShowNotes)
-                logoHeight=Math.Min(logoHeight,(W-330)/2);
+            // Reserve symmetric space for widgets; keep both built-in and custom
+            // artwork away from the clock, greeting, notes and timer.
+            int side=0;
+            if (prefs.Greet || prefs.ShowClock) side=WidgetWidth+44;
+            if (prefs.ShowFocus || prefs.ShowNotes) side=Math.Max(side,182);
+            artworkLimit=Math.Max(1,W-2*side-12);
+            if (side>0) logoHeight=Math.Min(logoHeight,(int)(artworkLimit/2.14f));
             searchWidth = Math.Min(644,W-78);
             int block = logoHeight + 76 + 58 + (prefs.ShowLinks ? 114 : 0);
             searchTop = Header + (room - block)/2 + logoHeight + 76 - Math.Min(34,Math.Max(0,(room-block)/5));
+            int widgetBottom=Header;
+            if (prefs.ShowClock || prefs.Greet)
+                widgetBottom=Math.Max(widgetBottom,Header+22+(prefs.ShowClock?36:0)+(prefs.Greet?27:0));
+            if (prefs.ShowNotes || prefs.ShowFocus)
+                widgetBottom=Math.Max(widgetBottom,Header+22+(prefs.ShowNotes?42:0)+(prefs.ShowFocus?34:0));
+            // The wordmark follows the photo; even without artwork this band must
+            // sit below the widgets. Bound the shortcuts above the bottom toolbar.
+            if (widgetBottom>Header)
+                searchTop=Math.Max(searchTop,widgetBottom+8+76);
+            searchTop=Math.Min(searchTop,H-(prefs.ShowLinks?222:132));
             quickTop = searchTop + 90;
             address.SetBounds(Px(209),Px(68)-address.PreferredHeight/2,
                 Math.Max(30,Px(W-209-176)),address.PreferredHeight);

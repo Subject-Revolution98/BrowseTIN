@@ -34,6 +34,8 @@ namespace BrowseTIN
         public string Locale { get; set; }
         public string Nick { get; set; }
         public string Repo { get; set; }
+        public string AccentColor { get; set; }
+        public string SurfaceColor { get; set; }
         public bool Welcomed { get; set; }
         // Deliberately ignore the 0.3.0 "Preload" flag, which was enabled by default.
         public bool PrepareNextPage { get; set; }
@@ -41,9 +43,14 @@ namespace BrowseTIN
         public bool Greet { get; set; }
         public bool ShowNotes { get; set; }
         public bool ShowFocus { get; set; }
+        public List<string> DashboardWidgets { get; set; }
+        public string DashboardTasks { get; set; }
+        public string DashboardTarget { get; set; }
         public int FocusMinutes { get; set; }
         public int FocusRemainder { get; set; }
         public bool StrictTracking { get; set; }
+        public bool BlockSensitivePermissions { get; set; }
+        public string ProxyEndpoint { get; set; }
         public bool DarkSites { get; set; }
         public int DefaultZoom { get; set; }
         public int HistorySize { get; set; }
@@ -65,12 +72,16 @@ namespace BrowseTIN
         {
             Engine = "Google";
             Locale="ru";
-            Nick=Repo="";
+            Nick=Repo=ProxyEndpoint="";
+            AccentColor="#FF8597";
+            SurfaceColor="#000000";
             Greet=ShowClock=ShowNotes=ShowFocus=DarkSites=true;
             DefaultZoom=100;
             HistorySize=150;
             FocusMinutes=25;
             Notes=new List<Note>();
+            DashboardWidgets=new List<string> {"calendar","stopwatch","todo","calculator"};
+            DashboardTasks=""; DashboardTarget="";
             SleepSeconds = 60;
             Animate = KeepHistory = SaveMemory = ShowArtwork = ShowLinks = true;
             Bookmarks = new List<Link>();
@@ -126,7 +137,15 @@ namespace BrowseTIN
             if (p.Notes==null) p.Notes=new List<Note>();
             p.Notes.RemoveAll(n=>n==null || n.Body==null);
             p.Nick=p.Nick??"";
+            p.DashboardWidgets=(p.DashboardWidgets??new List<string>()).Where(WidgetCatalog.IsExtra).Distinct().ToList();
+            p.DashboardTasks=(p.DashboardTasks??"");
+            if (p.DashboardTasks.Length>16000) p.DashboardTasks=p.DashboardTasks.Substring(0,16000);
+            p.DashboardTarget=p.DashboardTarget??"";
             p.Repo=p.Repo??"";
+            p.AccentColor=ThemeColors.Normalize(p.AccentColor,"#FF8597");
+            p.SurfaceColor=ThemeColors.Normalize(p.SurfaceColor,"#000000");
+            // Keep an invalid stored endpoint visible: never silently switch it to direct connections.
+            p.ProxyEndpoint=p.ProxyEndpoint??"";
             p.Shortcuts = p.Shortcuts.Where(x => !Invalid(x)).Take(6).ToList();
             p.Bookmarks.RemoveAll(Invalid);
             p.History.RemoveAll(Invalid);
@@ -146,6 +165,7 @@ namespace BrowseTIN
         internal Preferences Snapshot()
         {
             var copy=(Preferences)MemberwiseClone();
+            copy.DashboardWidgets=DashboardWidgets.ToList();
             copy.Shortcuts=Shortcuts.ToList();
             copy.Bookmarks=Bookmarks.ToList();
             copy.History=History.ToList();

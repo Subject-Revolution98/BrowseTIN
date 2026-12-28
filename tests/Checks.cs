@@ -22,6 +22,16 @@ namespace BrowseTIN
 
         static void TestModel(string profile)
         {
+            Check(WidgetCatalog.Keys.Length==20 && WidgetCatalog.Keys.Distinct().Count()==20 &&
+                WidgetCatalog.Names.Length==20,"twenty distinct widget definitions");
+            Check(WidgetCatalog.IsExtra("calendar") && !WidgetCatalog.IsExtra("clock") && !WidgetCatalog.IsExtra("unknown"),"widget filtering");
+            Check(Math.Abs(WidgetCatalog.ConvertValue(1,0)-1.609344)<0.000001 &&
+                Math.Abs(WidgetCatalog.ConvertValue(32,3))<0.000001,"widget conversions");
+            Check(WidgetCatalog.WordCount("one  two\nthree")==3,"widget word count");
+            Check(new DateTime(2026,12,28).ToString("dd MMMM",System.Globalization.CultureInfo.GetCultureInfo("uk-UA")).Contains("груд"),"full Ukrainian month format");
+            L.Use("uk");
+            Check(new DateTime(2026,12,28).ToString("dd MMMM",L.Culture).ToLower(L.Culture).Contains("груд"),"full Ukrainian month");
+            L.Use("ru");
             Check(Address.Resolve("  example.org/a ", "Google",true)=="https://example.org/a","web address");
             Check(Address.Resolve("пример.укр", "Google",true).StartsWith("https://"),"IDN");
             Check(Address.Resolve("localhost:5000/test", "Google",true)=="http://localhost:5000/test","localhost");
@@ -93,6 +103,23 @@ namespace BrowseTIN
             File.WriteAllText(file,"{\"Engine\":\"Bing\",\"ShowLinks\":false,\"Animate\":false}");
             var profile=Preferences.Load(file);
             Check(!profile.PrepareNextPage && !new Preferences().PrepareNextPage,"no automatic web engine");
+            string proxy;
+            Check(NetworkPrivacy.TryProxy("https://proxy.example:443",out proxy) && proxy=="https://proxy.example:443","valid proxy");
+            Check(NetworkPrivacy.TryProxy("socks5://127.0.0.1:9050",out proxy) && proxy=="socks5://127.0.0.1:9050","valid socks5 proxy");
+            Check(NetworkPrivacy.BrowserArguments("")=="","system network default");
+            Check(NetworkPrivacy.BrowserArguments("https://proxy.example:443")=="--proxy-server=https://proxy.example:443","proxy flag");
+            bool invalidProxy=false;
+            try { NetworkPrivacy.BrowserArguments("https://proxy.example:0"); }
+            catch (ArgumentException) { invalidProxy=true; }
+            Check(invalidProxy,"invalid proxy cannot silently fall back");
+            var privateProfile=new Preferences {ProxyEndpoint="https://proxy.example:443",BlockSensitivePermissions=true};
+            var privateFile=Path.Combine(dir,"privacy.json");
+            privateProfile.Save(privateFile);
+            privateProfile=Preferences.Load(privateFile);
+            Check(privateProfile.ProxyEndpoint=="https://proxy.example:443" && privateProfile.BlockSensitivePermissions,
+                "privacy preferences round trip");
+            foreach(string bad in new[]{"https://a:b@example.com:443","https://proxy.example:0","https://proxy.example:65536","https://a:443 --no-sandbox","https://a:443;direct://","file://a:443","https://a:443/path","https://a:443?x=1","https://a:443%20"})
+                Check(!NetworkPrivacy.TryProxy(bad,out proxy),"reject proxy "+bad);
             int duration;
             Check(Browser.TryDuration("00:01",out duration) && duration==1 && Browser.TryDuration("180:00",out duration) && duration==10800,"time limits");
             foreach (string invalid in new[]{"-1","00:00","180:01","1:60","abc","","1:2:3","1:5","181","999999999999999"})
@@ -116,11 +143,18 @@ namespace BrowseTIN
             try { Preferences.Load(file); } catch (System.Security.Cryptography.CryptographicException) { rejected=true; }
             Check(rejected && File.ReadAllText(file)=="BTIN3not-a-profile","invalid protected file preserved");
 
-            foreach(string s in new[]{"a","user/..","a/b?evil","https://github.com/x/y","x/y/z","x/#"})
+            foreach(string s in new[]{"a","user/..","a/b?evil","https://github.com.evil/x/y","x/y/z","x/#"})
                 Check(Community.Url(s,1)==null,"reject repository "+s);
             Check(Community.Url("org/re_po",0)=="https://github.com/org/re_po/issues/new?template=feature.yml","feature form");
             Check(Community.Url("org/re_po",1).EndsWith("issues/new?template=bug.yml"),"bug form");
             Check(Community.Url("org/re_po",2).EndsWith("/discussions"),"discussions");
+            Check(Community.Url("",0).Contains("Subject-Revolution98/BrowseTIN"),"default BrowseTIN repository");
+            Check(Community.Url("https://github.com/Subject-Revolution98/BrowseTIN/releases/tag/v0.3.1",1).EndsWith("BrowseTIN/issues/new?template=bug.yml"),"release URL maps to repository");
+            string draft=Community.IssueDraft("",true,"Topic & test","Step 1","Result");
+            Check(draft.Contains("title=Topic%20%26%20test") && draft.Contains("version=BrowseTIN%200.3.2beta") && draft.Contains("steps=Step%201") && draft.Contains("result=Result"),"pre-filled bug form");
+            Check(Community.IssueDraft("",false,"","a","b")==null,"require draft subject");
+            Check(ThemeColors.Normalize("#ab00cd","#000000")=="#AB00CD" && ThemeColors.Normalize("red","#000000")=="#000000","validate saved theme colors");
+            Check(ThemeColors.Hex(ThemeColors.Parse("#AA2277","#000000"))=="#AA2277","theme color roundtrip");
             string[] paths={"a.html","Bookmarks","firefox.json","history.csv","tabs.txt"};
             paths=paths.Select(n=>Path.Combine(dir,n)).ToArray();
             File.WriteAllText(paths[0],"<DL><DT><A HREF=\"https://one.org/\">A &amp; B</A><DT><A HREF='javascript:test'>bad</A></DL>");
@@ -153,6 +187,30 @@ namespace BrowseTIN
                 if (firefox) Check(Transfer.Read(new[]{dbfile},false).Links.Single().Name=="Bookmark","places bookmarks");
                 Check(before.SequenceEqual(File.ReadAllBytes(dbfile)),"unchanged source database");
             }
+            // Import only selected categories from a synthetic profile; source is unchanged.
+            var profileFolder=Path.Combine(dir,"synthetic-profile");
+            Directory.CreateDirectory(profileFolder);
+            string bookmarkPath=Path.Combine(profileFolder,"Bookmarks");
+            string settingsPath=Path.Combine(profileFolder,"Preferences");
+            string bookmarkJson="{\"roots\":{\"bookmark_bar\":{\"children\":[{\"name\":\"Example\",\"url\":\"https://example.org/\"}]}}}";
+            File.WriteAllText(bookmarkPath,bookmarkJson);
+            File.WriteAllText(settingsPath,"{\"intl\":{\"app_locale\":\"uk-UA\"}}");
+            var selectedBatch=ProfileImportBatch.Read(profileFolder,false,true,false,false);
+            Check(selectedBatch.Bookmarks.Count==1 && selectedBatch.History.Count==0 &&
+                selectedBatch.Options==null && selectedBatch.Warnings.Count==0,"profile selected categories");
+            Check(File.ReadAllText(bookmarkPath)==bookmarkJson,"profile source unchanged");
+            var checkedBatch=ProfileImportBatch.Read(profileFolder,false,false,true,true);
+            Check(checkedBatch.Bookmarks.Count==0 && checkedBatch.Options.Locale=="uk" &&
+                checkedBatch.Warnings.Count==1,"profile missing history is reported without losing settings");
+            string manifest=Path.Combine(profileFolder,"manifest.json");
+            File.WriteAllText(manifest,"{\"name\":\"Example\",\"version\":\"1.0\",\"manifest_version\":3,\"permissions\":[\"storage\"],\"host_permissions\":[\"https://example.org/*\"]}");
+            var extension=ExtensionManifest.Read(profileFolder);
+            Check(extension.Name=="Example" && extension.ManifestVersion==3 &&
+                extension.Permissions.SequenceEqual(new[]{"storage","https://example.org/*"}),"extension manifest preview");
+            File.WriteAllText(manifest,"{\"name\":\"Invalid\",\"version\":\"1.0\",\"manifest_version\":1}");
+            bool invalidManifest=false;
+            try { ExtensionManifest.Read(profileFolder); } catch(InvalidDataException) { invalidManifest=true; }
+            Check(invalidManifest,"unsupported manifest version rejected");
             using(var reader=new StreamReader(typeof(L).Assembly.GetManifestResourceStream("Languages.txt")))
             {
                 string line;
@@ -259,11 +317,30 @@ namespace BrowseTIN
                 EnsureBanner();
                 Checks.Check(cached!=null && Object.ReferenceEquals(cached,banner),"reuse artwork "+s);
             }
+            // Repeated layout at minimum width and when the logo is switched off.
+            Size=new Size(Px(680),Px(530));
+            bool originalArtwork=prefs.ShowArtwork;
+            prefs.ShowArtwork=false;
+            LayoutPage();
+            Checks.Check(searchTop-76>=Header+22+42+34+8,"wordmark clear of timer without art");
+            Checks.Check(quickTop+81<H-50,"shortcuts clear of footer without art");
+            prefs.ShowArtwork=originalArtwork;
+            LayoutPage();
+            Checks.Check(!prefs.ShowArtwork || logoHeight*2.14f<=artworkLimit+1,
+                "compact artwork clear of widgets");
         }
 
         internal async Task CheckInteractions()
         {
             Size=new Size(Px(1280),Px(830));
+            SetAddress("https://example.org/");
+            address.Text="unfinished search";
+            addressEdited=true;
+            SyncAddress("https://example.org/redirect");
+            Checks.Check(address.Text=="unfinished search","redirect does not replace typed address");
+            SetAddress("https://example.org/redirect");
+            Checks.Check(!addressEdited && address.Text.EndsWith("/redirect"),"explicit address sync");
+            SetAddress("");
             search.Text="мой черновик";
             NewTab(null);
             Checks.Check(search.Text=="","separate blank inputs");
@@ -415,6 +492,9 @@ namespace BrowseTIN
                     studio.Refresh();
                     if (section==Section.Welcome)
                     {
+                        var begin=studio.Controls.OfType<Tile>().Single(t=>t.Text==L.T("Начать работу"));
+                        Checks.Check(begin.Parent==studio && begin.Bottom<studio.ClientSize.Height,
+                            "welcome start button always reachable");
                         using (var early=new Bitmap(studio.Width,studio.Height))
                         {
                             studio.DrawToBitmap(early,studio.ClientRectangle);
@@ -473,6 +553,12 @@ namespace BrowseTIN
                     Checks.Check(studio.Text.Contains(L.T("Основные")) && Descendants(studio).OfType<Tile>().Count(t=>t.Picker)==3,"settings "+code);
                 }
                 L.Use("ru");
+                int originalZoom=prefs.DefaultZoom;
+                prefs.DefaultZoom=80;
+                studio.ShowPage(Section.General);
+                Checks.Check(Descendants(studio).OfType<Tile>().Any(t=>t.Picker && t.Text=="80%"),
+                    "preserve non-preset zoom in settings");
+                prefs.DefaultZoom=originalZoom;
                 studio.Close();
             }
             systemMotion=savedMotion;
@@ -498,6 +584,19 @@ namespace BrowseTIN
             Checks.Check(!running && remaining>0,"timer pause");
             ResetFocus();
             Checks.Check(!running && remaining==0,"timer reset");
+            SetDuration(1);
+            ToggleFocus();
+            finishAt=clock.ElapsedMilliseconds-1;
+            TickWidgets();
+            Checks.Check(!running && timerCompleted && LeftSeconds()==0,"finished timer shows zero");
+            ToggleFocus();
+            Checks.Check(running && !timerCompleted && LeftSeconds()==1,"restart completed timer");
+            finishAt=clock.ElapsedMilliseconds-1;
+            ToggleFocus();
+            Checks.Check(!running && timerCompleted && LeftSeconds()==0,"pause at deadline completes");
+            ResetFocus();
+            Checks.Check(!timerCompleted && LeftSeconds()==1,"reset clears completion");
+            SetDuration(1500);
             prefs.Notes.Clear();
             prefs.Nick="earlier";
             Changed();

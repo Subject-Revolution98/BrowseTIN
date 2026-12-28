@@ -11,14 +11,34 @@ namespace BrowseTIN
     internal static class Community
     {
         // Set this once before publishing a build for an existing GitHub repository.
-        public static readonly string DefaultRepository="";
+        public static readonly string DefaultRepository="Subject-Revolution98/BrowseTIN";
         public static string Url(string value,int action)
         {
             string repo=String.IsNullOrWhiteSpace(value)?DefaultRepository:value.Trim();
+            const string prefix="https://github.com/";
+            if (repo.StartsWith(prefix,StringComparison.OrdinalIgnoreCase))
+            {
+                string[] pieces=repo.Substring(prefix.Length).Trim('/').Split('/');
+                if (pieces.Length>=2) repo=pieces[0]+"/"+pieces[1];
+            }
             if (!Regex.IsMatch(repo,@"\A[A-Za-z0-9][A-Za-z0-9-]{0,38}/[A-Za-z0-9_.-]{1,100}\z") ||
                 repo.EndsWith("/.") || repo.EndsWith("/..")) return null;
             return "https://github.com/"+repo+(action==2 ? "/discussions" :
                 "/issues/new?template="+(action==0?"feature":"bug")+".yml");
+        }
+        public static string IssueDraft(string value,bool bug,string title,string first,string second)
+        {
+            string url=Url(value,bug?1:0);
+            if (url==null || String.IsNullOrWhiteSpace(title) || String.IsNullOrWhiteSpace(first) ||
+                String.IsNullOrWhiteSpace(second)) return null;
+            url+="&title="+Uri.EscapeDataString(title.Trim());
+            if (bug)
+            {
+                url+="&version="+Uri.EscapeDataString("BrowseTIN "+Program.ReleaseName);
+                url+="&steps="+Uri.EscapeDataString(first.Trim())+"&result="+Uri.EscapeDataString(second.Trim());
+            }
+            else url+="&use="+Uri.EscapeDataString(first.Trim())+"&idea="+Uri.EscapeDataString(second.Trim());
+            return url.Length<=7000?url:null;
         }
     }
 
@@ -33,21 +53,39 @@ namespace BrowseTIN
                 var list=Put(page,new ListBox {BorderStyle=BorderStyle.None,BackColor=Art.Gray(25),
                     ForeColor=Color.White,IntegralHeight=false,AccessibleName=L.T("Заметки")},0,51,178,346);
                 list.DrawMode=DrawMode.OwnerDrawFixed;
-                list.ItemHeight=P(34);
+                list.ItemHeight=P(54);
                 list.DrawItem+=delegate(object sender,DrawItemEventArgs e) {
                     if (e.Index<0 || e.Index>=list.Items.Count) return;
                     bool on=(e.State & DrawItemState.Selected)!=0;
-                    using(var bg=new SolidBrush(Art.Gray(on?54:25))) e.Graphics.FillRectangle(bg,e.Bounds);
-                    var rect=e.Bounds;
-                    rect.Inflate(-P(9),0);
-                    TextRenderer.DrawText(e.Graphics,list.Items[e.Index].ToString(),list.Font,rect,Art.Gray(on?250:175),
+                    using(var bg=new SolidBrush(Art.Gray(on?44:25))) e.Graphics.FillRectangle(bg,e.Bounds);
+                    if (on) using (var ink=new SolidBrush(Art.Accent))
+                        e.Graphics.FillRectangle(ink,e.Bounds.X,e.Bounds.Y+P(6),P(3),e.Bounds.Height-P(12));
+                    var rect=new Rectangle(e.Bounds.X+P(12),e.Bounds.Y+P(5),e.Bounds.Width-P(21),P(23));
+                    var note=list.Items[e.Index] as Note;
+                    TextRenderer.DrawText(e.Graphics,note.ToString(),list.Font,rect,Art.Gray(on?250:215),
+                        TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix | TextFormatFlags.EndEllipsis | TextFormatFlags.SingleLine);
+                    string body=(note.Body??"").Trim();
+                    int newline=body.IndexOfAny(new[]{'\r','\n'});
+                    string preview=newline>=0?body.Substring(newline).Trim():body;
+                    preview=preview.Replace('\r',' ').Replace('\n',' ');
+                    rect.Y+=P(23);
+                    TextRenderer.DrawText(e.Graphics,preview.Length==0?L.T("Пустая заметка"):preview,list.Font,rect,Art.Gray(149),
                         TextFormatFlags.VerticalCenter | TextFormatFlags.NoPrefix | TextFormatFlags.EndEllipsis | TextFormatFlags.SingleLine);
                 };
                 var padding=Put(page,new Panel {BackColor=Art.Gray(26)},189,0,405,397);
+                var heading=Put(padding,new Label { ForeColor=Art.Gray(245),AutoEllipsis=true,
+                    Font=new Font("Segoe UI Semibold",17*d,GraphicsUnit.Pixel),TextAlign=ContentAlignment.MiddleLeft },16,10,373,31);
+                Put(padding,new Panel {BackColor=Art.Gray(66)},16,46,373,1);
                 var editor=Put(padding,new TextBox { Multiline=true,AcceptsReturn=true,MaxLength=64000,
                     BackColor=Art.Gray(26),ForeColor=Color.White,BorderStyle=BorderStyle.None,
                     Font=new Font("Segoe UI",16*d,GraphicsUnit.Pixel),ScrollBars=ScrollBars.Vertical,
-                    AccessibleName=L.T("Текст заметки") },13,13,379,370);
+                    AccessibleName=L.T("Текст заметки") },16,59,373,301);
+                var stats=Put(padding,new Label {ForeColor=Art.Gray(160),TextAlign=ContentAlignment.MiddleRight},16,367,373,23);
+                Action noteStatus=delegate {
+                    heading.Text=String.IsNullOrWhiteSpace(editor.Text)?L.T("Новая заметка"):
+                        new Note{Body=editor.Text}.ToString();
+                    stats.Text=editor.TextLength.ToString()+"  "+L.T("символов");
+                };
                 Note selected=null;
                 bool syncing=false;
                 var add=Btn(page,"+  "+L.T("Новая заметка"),0,409,178,40,delegate {});
@@ -65,16 +103,22 @@ namespace BrowseTIN
                     insert.Enabled=selected!=null && Address.IsWeb(b.active.Url);
                     syncing=true;
                     editor.Text=selected==null?"":selected.Body;
+                    noteStatus();
                     syncing=false;
                 };
                 Action refresh=delegate {
                     syncing=true;
+                    Note previous=selected;
                     list.BeginUpdate();
                     list.Items.Clear();
                     foreach(var note in p.Notes)
                         if (note.Body.IndexOf(find.Text,StringComparison.CurrentCultureIgnoreCase)>=0)
                             list.Items.Add(note);
-                    if (list.Items.Count>0) list.SelectedIndex=0;
+                    if (list.Items.Count>0)
+                    {
+                        int prior=previous==null?-1:list.Items.IndexOf(previous);
+                        list.SelectedIndex=prior>=0?prior:0;
+                    }
                     list.EndUpdate();
                     syncing=false;
                     select();
@@ -82,6 +126,7 @@ namespace BrowseTIN
                 add.Click+=delegate {
                     find.Clear();
                     p.Notes.Insert(0,new Note {Body=""});
+                    selected=p.Notes[0];
                     refresh();
                     editor.Focus();
                     b.Changed();
@@ -98,12 +143,14 @@ namespace BrowseTIN
                     if (syncing || selected==null) return;
                     string before=selected.ToString();
                     selected.Body=editor.Text;
+                    noteStatus();
                     if (before!=selected.ToString() && list.SelectedIndex>=0)
                     {
                         syncing=true;
                         list.Items[list.SelectedIndex]=selected;
                         syncing=false;
                     }
+                    list.Invalidate();
                     b.Changed();
                 };
                 refresh();
@@ -113,33 +160,32 @@ namespace BrowseTIN
 
             void Feedback()
             {
-                Hint(L.T("Формы откроются на GitHub. Решение об отправке принимаете вы."));
-                var repo=Field("GitHub   /   owner/repo",p.Repo,140,v=>p.Repo=v);
-                var target=Caption("",3,y,Wide-6,25,14,175);
-                Action status=delegate { target.Text=Community.Url(p.Repo,0)==null?L.T("Укажите адрес репозитория в формате owner/repo."):"GitHub  ·  "+(p.Repo.Trim()==""?Community.DefaultRepository:p.Repo); };
-                status();
-                repo.TextChanged+=delegate { status(); };
-                y+=36;
-                string[] names={L.T("Предложить функцию"),L.T("Сообщить об ошибке"),L.T("Обсуждения")};
-                for(int i=0;i<names.Length;i++)
-                {
-                    int action=i;
-                    Row(names[i],delegate {
-                        string url=Community.Url(p.Repo,action);
-                        if (url==null) { Alert(L.T("Укажите адрес репозитория в формате owner/repo.")); return; }
-                        Open(url);
-                    },i==0);
-                }
+                Hint(L.T("Отправка на GitHub публичная: не вводите пароли, IP, историю и личные данные. Перед публикацией GitHub покажет заполненный черновик."),3);
+                Field("GitHub   /   owner/repo",String.IsNullOrWhiteSpace(p.Repo)?Community.DefaultRepository:p.Repo,140,v=>p.Repo=v);
+                Row(L.T("Предложить функцию"),delegate { ComposeFeedback(false); },true);
+                Row(L.T("Сообщить об ошибке"),delegate { ComposeFeedback(true); });
+                Row(L.T("Обсуждения"),delegate {
+                    string url=Community.Url(p.Repo,2);
+                    if (url==null) { Alert(L.T("Укажите адрес репозитория в формате owner/repo.")); return; }
+                    Open(url);
+                });
+                Row("GitHub Releases",delegate {
+                    string url=Community.Url(p.Repo,2);
+                    if (url!=null) Open(url.Substring(0,url.Length-"/discussions".Length)+"/releases");
+                });
             }
 
             void ExtensionPage()
             {
-                Hint(L.T("Каталоги для просмотра. Установка из папки с manifest.json. Поддерживаются совместимые расширения Chromium, файлы XPI не запускаются."),3);
+                Hint(L.T("WebView2: совместимые распакованные расширения Chromium. Магазин нужен для просмотра, не для прямой установки. CRX/XPI напрямую не поддерживаются."),3);
                 Btn(page,"Chrome Web Store   ↗",0,y,291,41,delegate { Open("https://chromewebstore.google.com/category/extensions"); });
-                Btn(page,"Firefox Add-ons   ↗",301,y,293,41,delegate { Open("https://addons.mozilla.org/firefox/extensions/"); });
+                Btn(page,"Microsoft Edge Add-ons   ↗",301,y,293,41,delegate { Open("https://microsoftedge.microsoft.com/addons/"); });
                 y+=52;
                 Row(L.T("Установить из папки…"),Install,true);
-                Hint(L.T("Оставьте папку на месте. Некоторые функции расширений, включая кнопки панели, могут быть недоступны."));
+                Row(L.T("Выбрать файл manifest.json"),InstallManifest);
+                Row(L.T("Из установленных в Chrome или Edge"),InstallExisting);
+                Hint(L.T("Выберите папку конкретной версии расширения с manifest.json. Из уже установленного Chrome или Edge это вложенная папка Extensions. Оставьте её на месте. В WebView2 не все API и кнопки расширений доступны."),4);
+                Hint("WebView2   ·   "+RuntimeVersion(),1);
                 if (b.reserve==null && b.tabs.All(t=>t.Controller==null))
                 {
                     Tile show=null;
@@ -150,6 +196,28 @@ namespace BrowseTIN
                     });
                 }
                 else RequestExtensions();
+            }
+
+            static string RuntimeVersion()
+            {
+                try { return CoreWebView2Environment.GetAvailableBrowserVersionString(); }
+                catch { return L.T("Не удалось определить версию"); }
+            }
+
+            static string ExtensionError(Exception ex)
+            {
+                uint code=unchecked((uint)ex.HResult);
+                string note;
+                if (ex is NotImplementedException || code==0x80004001u || code==0x80070032u)
+                    note=L.T("Не поддерживается текущим WebView2 Runtime. Обновите Runtime и повторите.");
+                else if (ex is FileNotFoundException || code==0x80070002u)
+                    note=L.T("Файл manifest.json не найден или несовместим.");
+                else if (code==0x80070005u)
+                    note=L.T("Нет доступа к папке расширения. Проверьте права и имена файлов.");
+                else if (code==0x8007139Fu)
+                    note=L.T("Конфликт настроек профиля WebView2. Закройте BrowseTIN и откройте снова.");
+                else note=L.T("Не удалось установить или открыть расширение. Проверьте совместимость и Runtime.");
+                return note+"\r\nHRESULT 0x"+code.ToString("X8")+"  ·  WebView2 "+RuntimeVersion();
             }
 
             void RequestExtensions()
@@ -176,7 +244,7 @@ namespace BrowseTIN
                         y+=48;
                     }
                 }
-                catch (Exception) { if (!status.IsDisposed) status.Text=L.T("Не удалось открыть менеджер. Обновите WebView2."); }
+                catch (Exception ex) { if (!status.IsDisposed && token==generation) { status.Text=ExtensionError(ex).Replace("\r\n","  ·  "); status.AutoEllipsis=true; details.SetToolTip(status,ExtensionError(ex)); } }
             }
 
             async void Manage(CoreWebView2BrowserExtension ext,bool remove)
@@ -188,29 +256,106 @@ namespace BrowseTIN
                     if (remove) await ext.RemoveAsync();
                     else await ext.EnableAsync(!ext.IsEnabled);
                 }
-                catch(Exception) { Alert(L.T("Операция не удалась.")); }
+                catch(Exception ex) { Alert(ExtensionError(ex)); }
                 finally { busy=false; ShowPage(Section.Extensions); }
             }
 
-            async void Install()
+            void Install()
+            {
+                using (var dialog=new FolderBrowserDialog { Description=L.T("Выберите папку расширения с manifest.json"),ShowNewFolderButton=false })
+                    if (dialog.ShowDialog(this)==DialogResult.OK) InstallFolder(dialog.SelectedPath);
+            }
+
+            sealed class InstalledExtension
+            {
+                internal string Label,Folder;
+                public override string ToString() { return Label; }
+            }
+            void InstallExisting()
+            {
+                // Only enumerate known extension directories after the user chooses this action.
+                string local=Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData);
+                string[] roots={Path.Combine(local,@"Google\Chrome\User Data"),Path.Combine(local,@"Microsoft\Edge\User Data")};
+                var choices=new System.Collections.Generic.List<InstalledExtension>();
+                for(int browser=0;browser<roots.Length;browser++)
+                {
+                    try
+                    {
+                        if(!Directory.Exists(roots[browser])) continue;
+                        foreach(string profile in Directory.GetDirectories(roots[browser]).Take(40))
+                        {
+                            string extensions=Path.Combine(profile,"Extensions");
+                            if(!Directory.Exists(extensions)) continue;
+                            foreach(string id in Directory.GetDirectories(extensions).Take(200))
+                            {
+                                foreach(string folder in Directory.GetDirectories(id).OrderByDescending(x=>Directory.GetLastWriteTimeUtc(x)).Take(1))
+                                {
+                                    try
+                                    {
+                                        var entry=ExtensionManifest.Read(folder);
+                                        choices.Add(new InstalledExtension{Folder=folder,Label=(browser==0?"Chrome":"Edge")+"  /  "+
+                                            Path.GetFileName(profile)+"  ·  "+entry.Name+"  v"+entry.Version});
+                                    }
+                                    catch(Exception) { }
+                                    if(choices.Count>=400) break;
+                                }
+                                if(choices.Count>=400) break;
+                            }
+                            if(choices.Count>=400) break;
+                        }
+                    }
+                    catch(Exception) { }
+                }
+                if(choices.Count==0) { Alert(L.T("Совместимые папки установленных расширений не найдены.")); return; }
+                using(var dialog=new Form {Text=L.T("Из установленных в Chrome или Edge"),StartPosition=FormStartPosition.CenterParent,
+                    ClientSize=new Size(P(560),P(350)),BackColor=Art.Gray(20),ForeColor=Color.White,
+                    FormBorderStyle=FormBorderStyle.FixedDialog,AutoScaleMode=AutoScaleMode.None,MaximizeBox=false,MinimizeBox=false,ShowInTaskbar=false})
+                {
+                    var list=new ListBox {Dock=DockStyle.Fill,BackColor=Art.Gray(26),ForeColor=Color.White,IntegralHeight=false,HorizontalScrollbar=true};
+                    foreach(var item in choices.OrderBy(x=>x.Label)) list.Items.Add(item);
+                    list.SelectedIndex=0;
+                    var bottom=new FlowLayoutPanel {Dock=DockStyle.Bottom,Height=P(48),Padding=new Padding(P(6))};
+                    var ok=new Button {Text=L.T("Установить из папки…"),AutoSize=true,DialogResult=DialogResult.OK};
+                    var cancel=new Button {Text=L.T("Отмена"),AutoSize=true,DialogResult=DialogResult.Cancel};
+                    bottom.Controls.Add(ok);bottom.Controls.Add(cancel);
+                    dialog.Controls.Add(list);dialog.Controls.Add(bottom);dialog.AcceptButton=ok;dialog.CancelButton=cancel;
+                    if(dialog.ShowDialog(this)!=DialogResult.OK) return;
+                    var chosen=list.SelectedItem as InstalledExtension;
+                    if(chosen!=null) InstallFolder(chosen.Folder);
+                }
+            }
+
+            void InstallManifest()
             {
                 using (var dialog=new OpenFileDialog {Filter="manifest.json|manifest.json",CheckFileExists=true})
                 {
                     if (dialog.ShowDialog(this)!=DialogResult.OK) return;
                     if (!String.Equals(Path.GetFileName(dialog.FileName),"manifest.json",StringComparison.OrdinalIgnoreCase))
                     { Alert(L.T("Выберите manifest.json")); return; }
-                    string folder=Path.GetDirectoryName(dialog.FileName);
-                    if (!Confirm(L.T("Расширение может читать и менять данные сайтов. Продолжайте, только если доверяете источнику.")+
-                        Environment.NewLine+folder)) return;
-                    busy=true;
-                    try
-                    {
-                        var profile=await b.GetProfile();
-                        await profile.AddBrowserExtensionAsync(folder);
-                    }
-                    catch (Exception) { Alert(L.T("Проверьте папку и совместимость расширения с WebView2.")); }
-                    finally { busy=false; ShowPage(Section.Extensions); }
+                    InstallFolder(Path.GetDirectoryName(dialog.FileName));
                 }
+            }
+
+            async void InstallFolder(string folder)
+            {
+                if (busy) return;
+                ExtensionManifest manifest;
+                try { manifest=ExtensionManifest.Read(folder); }
+                catch (Exception ex) { Alert(L.T("Нужна папка распакованного расширения с корректным manifest.json.")+"  "+ex.GetType().Name); return; }
+                string preview=manifest.Name+"  v"+manifest.Version+"   ·   MV"+manifest.ManifestVersion+
+                    Environment.NewLine+folder+Environment.NewLine+
+                    L.T("Заявленные разрешения")+": "+String.Join(", ",manifest.Permissions.Take(12));
+                if(manifest.Permissions.Length>12) preview+=" … ("+manifest.Permissions.Length+")";
+                if (!Confirm(preview+Environment.NewLine+L.T("Расширение может читать и менять данные сайтов. Продолжайте, только если доверяете источнику."))) return;
+                busy=true;
+                try
+                {
+                    var profile=await b.GetProfile();
+                    var added=await profile.AddBrowserExtensionAsync(folder);
+                    Alert(L.T("Расширение установлено")+": "+added.Name+"   ·   "+added.Id);
+                }
+                catch (Exception ex) { Alert(ExtensionError(ex)); }
+                finally { busy=false; if (!IsDisposed) ShowPage(Section.Extensions); }
             }
         }
     }

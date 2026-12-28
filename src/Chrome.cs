@@ -26,7 +26,7 @@ namespace BrowseTIN
             for (int i=0;i<3;i++)
             {
                 int x = W-46*(3-i), middle=x+23;
-                if (Over(x,0,46,41)) Art.Box(g,x,0,46,41,0,i==2?75:40,-1);
+                if (Over(x,0,46,41)) Art.Box(g,x,0,46,41,0,i==2?70:42,-1);
                 using (var pen=new Pen(Art.Gray(228),1.15f))
                 {
                     if (i==0) g.DrawLine(pen,middle-5,21,middle+5,21);
@@ -83,6 +83,7 @@ namespace BrowseTIN
                 {
                     Art.Box(g,x,6,width-3,36,10,current?26:21,-1);
                     if (current) Art.Box(g,x,27,width-3,16,0,26,-1);
+                    else Art.Box(g,x+7,39,width-17,1,0,46,-1);
                 }
                 int tone = current?239:158;
                 string glyph = t.Muted?"mute":t.Playing?"sound":t.Home?"home":t.Sleeping?"moon":"globe";
@@ -92,8 +93,9 @@ namespace BrowseTIN
                     delegate {TabOptions(t);},delegate {CloseTab(t);},t);
                 if (t.Playing || t.Muted)
                     Area(x+8,10,24,28,L.T("Переключить звук"),delegate { t.Web.IsMuted=!t.Muted; });
-                if (Over(x+width-35,12,24,24)) Art.Box(g,x+width-35,12,24,24,6,52,-1);
-                Art.Icon(g,"close",x+width-23,24,14,tone);
+                bool closeHot=Over(x+width-35,12,24,24);
+                if (closeHot) Art.Box(g,x+width-35,12,24,24,6,65,87);
+                Art.Icon(g,"close",x+width-23,24,14,closeHot?255:tone);
                 Area(x+width-35,12,24,24,L.T("Закрыть вкладку  (Ctrl+W)"),delegate {CloseTab(t);},
                     delegate {TabOptions(t);},delegate {CloseTab(t);});
                 if (current) DrawActiveLine(g,x,width,t.Busy);
