@@ -313,15 +313,20 @@ namespace BrowseTIN
             else if (!String.IsNullOrWhiteSpace(text)) Notice(L.T("Введите поисковый запрос или адрес HTTP(S)."));
         }
 
+        static void PrepareLoader()
+        {
+            // The native DLL path must be set BEFORE any environment API, including
+            // the version query in About and Extensions. This does not start a browser process.
+            if (loaderReady) return;
+            CoreWebView2Environment.SetLoaderDllFolderPath(AppDomain.CurrentDomain.BaseDirectory);
+            loaderReady = true;
+        }
+
         Task<CoreWebView2Environment> GetEngine()
         {
             if (engine == null || engine.IsFaulted || engine.IsCanceled)
             {
-                if (!loaderReady)
-                {
-                    CoreWebView2Environment.SetLoaderDllFolderPath(AppDomain.CurrentDomain.BaseDirectory);
-                    loaderReady = true;
-                }
+                PrepareLoader();
                 engine = CoreWebView2Environment.CreateAsync(null, Path.Combine(root,"WebView2"),
                     new CoreWebView2EnvironmentOptions { AreBrowserExtensionsEnabled=true,
                         AdditionalBrowserArguments=NetworkPrivacy.BrowserArguments(sessionProxy) });
@@ -368,6 +373,7 @@ namespace BrowseTIN
             catch (Exception ex)
             {
                 if (closing || !tabs.Contains(t)) return;
+                if (testing) Console.Error.WriteLine(ex.ToString());
                 if (t.Controller == null) engine = null;
                 FailTab(t, L.T("WebView2 не запустился. Проверьте установку Runtime и доступ к профилю.  •  ") +
                     ex.HResult.ToString("X8"));

@@ -508,6 +508,8 @@ namespace BrowseTIN
                         }
                     }
                     Checks.Check(Descendants(studio).OfType<Tile>().Any(),"page "+section);
+                    if (section==Section.About)
+                        Checks.Check(loaderReady && engine==null,"runtime version query configures loader without starting engine");
                     if (section==Section.Notes)
                     {
                         Descendants(studio).OfType<Tile>().Single(c=>c.Text.Contains("Новая заметка")).PerformClick();

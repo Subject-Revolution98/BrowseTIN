@@ -200,7 +200,7 @@ namespace BrowseTIN
 
             static string RuntimeVersion()
             {
-                try { return CoreWebView2Environment.GetAvailableBrowserVersionString(); }
+                try { PrepareLoader(); return CoreWebView2Environment.GetAvailableBrowserVersionString(); }
                 catch { return L.T("Не удалось определить версию"); }
             }
 

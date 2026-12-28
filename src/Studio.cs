@@ -599,9 +599,7 @@ namespace BrowseTIN
                 };
                 y=121;
                 Line(L.T("Версия"),Program.ReleaseName+"   /   Windows x64");
-                string runtime;
-                try { runtime=Microsoft.Web.WebView2.Core.CoreWebView2Environment.GetAvailableBrowserVersionString(); }
-                catch { runtime="—"; }
+                string runtime=RuntimeVersion();
                 Line("Microsoft Edge WebView2",runtime);
                 Line(L.T("Быстрый поиск"),"Ctrl + K");
                 Line(L.T("Заметки"),"Ctrl + Shift + N");
