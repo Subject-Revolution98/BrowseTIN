@@ -526,7 +526,18 @@ namespace BrowseTIN
             var savedGrid=GridState();
             var originalSize=Size;
             prefs.WidgetRows=2;prefs.WidgetColumns=3;
+            float gridScale=scale;
             Size=new Size(Px(1280),Px(980));
+            // Windows can clamp a top-level form to the desktop's maximum tracking size.
+            // Exercise the compact case, then fit the full logical grid in the available pixels.
+            Console.WriteLine("Grid test requested 1280x980, got {0}x{1} at {2}",W,H,scale);
+            if(H<790)
+            {
+                pinOffset=0;LayoutPage();
+                Checks.Check(pinRows==1 && pinCards.Count>0,"short desktop fits one row");
+            }
+            if(H<790 || W<974)
+                scale=Math.Min(ClientSize.Width/1280f,ClientSize.Height/980f);
             pinOffset=0;LayoutPage();
             var initial=GridState();
             ToggleWidth("notes");
@@ -552,6 +563,7 @@ namespace BrowseTIN
                 ChangePins(1);
             }
             Checks.Check(ids.Count==20 && pinCards[0]==firstCard && !firstCard.IsDisposed,"wrap and reuse hidden cards");
+            scale=gridScale;
             prefs.WidgetColumns=1;
             Size=new Size(Px(680),Px(530));LayoutPage();
             Checks.Check(pinRows==1 && pinCards.Count==1 && pinStarts.Count==20,"collapse wide cards");
