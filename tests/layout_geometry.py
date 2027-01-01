@@ -18,7 +18,7 @@ for W,H in product([680,700,768,799,900,919,920,1024,1280,1366,1440,1920,2560], 
   if notes or focus: bottom=max(bottom,header+22+(42 if notes else 0)+(34 if focus else 0))
   if bottom>header:search=max(search,bottom+8+76)
   search=min(search,H-(222 if links else 132))
-  q=search+90
+  q=search+(78 if H<620 else 90)
   checks=[search-76-logo>=header, (not links or q+81 < H-50), search+58 < H-50, (bottom==header or search-76>=bottom+8), (not side or logo*2.14<=limit+.01)]
   if not all(checks):failed.append((W,H,art,links,greet,clock,focus,notes,logo,search,checks))
   n+=1

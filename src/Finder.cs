@@ -51,8 +51,9 @@ namespace BrowseTIN
                 foreach (var item in source)
                 {
                     Link l=item;
-                    if ((!match(l.Name) && !match(l.Url)) || !seen.Add(l.Url)) continue;
+                    if ((!match(l.Name) && !match(l.Url) && !match(l.FolderLabel)) || !seen.Add(l.Url)) continue;
                     string kind=source==prefs.Bookmarks?L.T("Закладка"):source==prefs.Shortcuts?L.T("Быстрая ссылка"):L.T("История");
+                    if(source==prefs.Bookmarks && l.FolderLabel.Length>0) kind+=" / "+l.FolderLabel;
                     choices.Add(new Result(l.Name,kind,source==prefs.Bookmarks?"star":source==prefs.History?"history":Symbol(l),
                         l.Url,delegate { Navigate(l.Url); }));
                 }

@@ -12,16 +12,20 @@ namespace BrowseTIN
     internal sealed class Tab
     {
         public string Title = L.T("Новая вкладка"), Url = "", Pending = "", Error = "";
-        public bool Busy, Sleeping, Suspending, Playing, Muted;
+        public bool Busy, Sleeping, Suspending, Playing, Muted, Unloaded;
         public bool? MemoryTargetLow;
         public bool MemoryTargetUnavailable;
         public DateTime HiddenAt;
         public DateTime RetryAt;
-        public int Transfers, SkippedThumbnails;
+        public int Transfers;
         public bool CollectingHeap;
         public string Draft = "";
         public bool BackAvailable, ForwardAvailable;
         public ulong Navigation;
+        public int InitEpoch, MediaGeneration;
+        public long MediaOrder,MediaAt;
+        public bool Paused,HasElement,MediaPending;
+        public double MediaPosition,MediaDuration,MediaRate,ElementVolume;
         public CoreWebView2Controller Controller;
         public CoreWebView2 Web { get { return Controller == null ? null : Controller.CoreWebView2; } }
         public bool Home { get { return Url == ""; } }
@@ -42,14 +46,15 @@ namespace BrowseTIN
         Task pendingSave;
         int firstTab;
 
-        readonly bool testing;
+        readonly bool testing, privateSession;
         readonly string sessionProxy;
-        internal Browser(string profile,bool testMode=false)
+        internal Browser(string profile,bool testMode=false,bool privateMode=false,Preferences normalSettings=null)
         {
             testing=testMode;
+            privateSession=privateMode;
             root = profile;
             file = Path.Combine(root, "preferences.json");
-            try { prefs = Preferences.Load(file); }
+            try { prefs = privateSession ? PrivateSettings(normalSettings) : Preferences.Load(file); }
             catch (Exception)
             {
                 prefs = new Preferences();
@@ -58,17 +63,22 @@ namespace BrowseTIN
             sessionProxy=prefs.ProxyEndpoint;
             L.Use(prefs.Locale);
             Art.SetTheme(prefs.AccentColor,prefs.SurfaceColor);
+            pinsFolded=prefs.Folded;
             SetupWindow();
+            mediaClock.Tick+=delegate {TickPlayer();};
+            pinClock.Tick+=delegate{RefreshPins();PlanPins();};
             widgetTick.Tick+=delegate { TickWidgets(); };
             saveTimer.Tick += delegate { SaveLater(); };
             sleeper.Tick += delegate { SleepHidden(); };
             NewTab(null);
+            RestoreSessionTabs();
             Shown += delegate {
+                PlanPins();
                 search.Focus();
                 if (active.Home)
                 {
                     Ignite();
-                    if (prefs.Welcomed || readOnly) StartGreeting();
+                    if (prefs.Welcomed || readOnly) {StartGreeting();StartLaunch();}
                 }
                 if (!testing)
                 {
@@ -84,8 +94,73 @@ namespace BrowseTIN
             };
         }
 
+        internal static Preferences PrivateSettings(Preferences settings)
+        {
+            var source=settings??new Preferences();
+            return new Preferences {
+                Locale=source.Locale, Engine=source.Engine, ProxyEndpoint=source.ProxyEndpoint,
+                DarkSites=source.DarkSites, DefaultZoom=source.DefaultZoom,
+                Wallpaper=source.Wallpaper==3?1:source.Wallpaper,LiveSky=source.LiveSky,DimWallpaper=source.DimWallpaper,LaunchMotion=source.LaunchMotion,
+                SeekInterval=source.SeekInterval,HidePlayer=source.HidePlayer,QuietWidgets=source.QuietWidgets,
+                AccentColor="#B89AFF", SurfaceColor="#21103A", Welcomed=true,
+                KeepHistory=false, HttpsOnly=true, StrictTracking=true, BlockSensitivePermissions=true,
+                Greet=false, PrepareNextPage=false, SaveMemory=source.SaveMemory
+            };
+        }
+
+        string TitleSuffix { get { return privateSession?"  -  BrowseTIN  /  "+L.T("Приватный режим"):"  -  BrowseTIN"; } }
+        string HomeTitle { get { return privateSession?L.T("Приватная вкладка"):L.T("Новая вкладка"); } }
+
+        void OpenPrivate()
+        {
+            if(privateSession) { NewTab(null); return; }
+            Flush();
+            if(dirty) { Notice(L.T("Не удалось прочитать сетевые настройки. Приватное окно не открыто.")); return; }
+            // The preview window has a separate preferences file and single-instance mutex.
+            bool preview=Path.GetFileName(root.TrimEnd(Path.DirectorySeparatorChar))=="BrowseTIN-Preview-r7";
+            try { System.Diagnostics.Process.Start(Application.ExecutablePath,preview?"--private --preview":"--private"); }
+            catch(Exception) { Notice(L.T("Не удалось открыть приватное окно.")); }
+        }
+
+        // Store only explicitly opted-in page URLs and titles. No form data,
+        // cookies or page state. Restored pages allocate no controller until selected.
+        void RestoreSessionTabs()
+        {
+            if(privateSession || !prefs.RestoreSession || prefs.SessionTabs==null) return;
+            foreach(var link in prefs.SessionTabs.Where(l=>Address.IsWeb(l.Url)).Take(40))
+                tabs.Add(new Tab{Url=link.Url,Pending=link.Url,Title=PageTitle(link.Name,link.Url),Unloaded=true});
+            RefreshHeader();
+        }
+
+        void CaptureSession()
+        {
+            if(privateSession || !prefs.RestoreSession) return;
+            prefs.SessionTabs=tabs.Where(t=>Address.IsWeb(t.Url)).Take(40)
+                .Select(t=>new Link(PageTitle(t.Title,t.Url),t.Url)).ToList();
+            dirty=true;
+        }
+
+        void SessionChanged()
+        {
+            if(!privateSession && prefs.RestoreSession)
+            {
+                CaptureSession();
+                Changed(true);
+            }
+        }
+
+        void ToggleRestoreSession(bool value)
+        {
+            if(privateSession) return;
+            prefs.RestoreSession=value;
+            if(value) CaptureSession();
+            else prefs.SessionTabs.Clear();
+            Changed();
+        }
+
         void Changed(bool headerOnly=false)
         {
+            if(privateSession) { if(headerOnly) RefreshHeader(); else Invalidate(); return; }
             dirty = true;
             saveTimer.Stop();
             saveTimer.Start();
@@ -95,7 +170,7 @@ namespace BrowseTIN
         async void SaveLater()
         {
             saveTimer.Stop();
-            if (!dirty || readOnly || closing) return;
+            if (!dirty || readOnly || closing || privateSession) return;
             if (pendingSave!=null) { saveTimer.Start(); return; }
             var snapshot=prefs.Snapshot();
             dirty=false;
@@ -121,14 +196,14 @@ namespace BrowseTIN
                 catch { dirty=true; }
                 pendingSave=null;
             }
-            if (!dirty || readOnly) return;
+            if (!dirty || readOnly || privateSession) return;
             try { prefs.Save(file); dirty = false; }
             catch (Exception) { if (!closing) Notice(L.T("Не удалось сохранить настройки на диске.")); }
         }
 
         void NewTab(string url)
         {
-            var tab = new Tab {Pending=url??""};
+            var tab = new Tab {Title=HomeTitle,Pending=url??""};
             tabs.Add(tab);
             ActivateTab(tab);
             if (Address.IsWeb(url)) Navigate(url);
@@ -155,6 +230,12 @@ namespace BrowseTIN
             search.Text=t.Draft;
             search.SelectionStart=search.TextLength;
             RefreshPage();
+            if (t.Unloaded)
+            {
+                t.Unloaded=false;
+                Navigate(t.Url);
+                return;
+            }
             FocusPage();
             UpdateTimer();
             if (Visible)
@@ -179,7 +260,7 @@ namespace BrowseTIN
             tips.SetToolTip(this,"");
             Cursor=Cursors.Default;
             SetAddress(active.Url);
-            Text = active.Title + "  —  BrowseTIN";
+            Text = active.Title + TitleSuffix;
             LayoutPage();
             Invalidate();
         }
@@ -297,6 +378,36 @@ namespace BrowseTIN
             }
         }
 
+        internal static bool CanUnload(Tab t,Tab selected)
+        {
+            return t!=selected && !t.Home && !t.Unloaded && !t.Busy && !t.Playing &&
+                !t.Suspending && t.Transfers==0 && t.Error.Length==0;
+        }
+
+        bool UnloadTabCore(Tab t)
+        {
+            if (!tabs.Contains(t) || t.Controller==null || !CanUnload(t,active)) return false;
+            Release(t);
+            PlanPlayer();
+            t.Unloaded=true;
+            t.BackAvailable=t.ForwardAvailable=false;
+            ReleaseUnusedSurface();
+            return true;
+        }
+
+        void UnloadTabs(Tab single=null)
+        {
+            var candidates=(single==null?tabs.ToArray():new[]{single})
+                .Where(t=>t.Controller!=null && CanUnload(t,active)).ToArray();
+            if(candidates.Length==0) return;
+            if(MessageBox.Show(this,String.Format(L.T("Выгрузить вкладки ({0})? Страницы откроются заново; несохранённые формы и позиция могут потеряться. Аудио и загрузки не затрагиваются."),candidates.Length),
+                "BrowseTIN",MessageBoxButtons.YesNo,MessageBoxIcon.Warning)!=DialogResult.Yes) return;
+            int count=candidates.Count(UnloadTabCore);
+            UpdateTimer();
+            RefreshHeader(); RefreshFooter();
+            Notice(String.Format(L.T("Выгружено вкладок: {0}"),count));
+        }
+
         void ToggleSaving()
         {
             prefs.SaveMemory = !prefs.SaveMemory;
@@ -313,16 +424,20 @@ namespace BrowseTIN
             int i = tabs.IndexOf(t);
             if (i < 0) return;
             if (tabs.Count == 1) { Close(); return; }
+            if(t.Transfers>0 && !testing && MessageBox.Show(this,L.T("Вкладка ещё скачивает файлы. Закрыть и прервать загрузки?"),
+                "BrowseTIN",MessageBoxButtons.YesNo,MessageBoxIcon.Warning)!=DialogResult.Yes) return;
             if (!t.Home)
             {
                 closed.Add(t.Url);
                 if (closed.Count > 20) closed.RemoveAt(0);
             }
             tabs.RemoveAt(i);
+            SessionChanged();
             Release(t);
+            PlanPlayer();
             ReleaseUnusedSurface();
             if (active == t) ActivateTab(tabs[Math.Min(i, tabs.Count - 1)]);
-            else { UpdateTimer(); RefreshHeader(); RefreshFooter(); }
+            else { UpdateTimer(); RefreshHeader(); RefreshFooter(); RefreshPins(); }
         }
 
         void UndoClose()
@@ -335,11 +450,14 @@ namespace BrowseTIN
 
         static void Release(Tab t)
         {
+            ClearMedia(t);
+            t.InitEpoch++;
             var c = t.Controller;
             t.Controller = null;
-            if (c != null) c.Close();
+            if (c != null) try { c.Close(); } catch (Exception) { } // Process may already have failed.
             t.Sleeping = t.Playing = t.Muted = t.Busy = false;
-            t.SkippedThumbnails=0;
+            t.Transfers=0;
+            t.BackAvailable=t.ForwardAvailable=false;
             t.MemoryTargetLow=null;
             t.MemoryTargetUnavailable=false;
         }
@@ -372,7 +490,7 @@ namespace BrowseTIN
             {
                 PrepareLoader();
                 engine = CoreWebView2Environment.CreateAsync(null, Path.Combine(root,"WebView2"),
-                    new CoreWebView2EnvironmentOptions { AreBrowserExtensionsEnabled=true,
+                    new CoreWebView2EnvironmentOptions { AreBrowserExtensionsEnabled=!privateSession,
                         AdditionalBrowserArguments=NetworkPrivacy.BrowserArguments(sessionProxy) });
             }
             return engine;
@@ -381,14 +499,19 @@ namespace BrowseTIN
         async void Navigate(string url)
         {
             if (!Address.IsWeb(url)) return;
+            if(prefs.HttpsOnly) url=NetworkPrivacy.Upgrade(url);
             var t = active;
             bool initializing = t.Busy && t.Controller == null;
+            int attempt=t.InitEpoch;
+            if(!initializing && t.Controller==null) attempt=++t.InitEpoch;
+            t.Unloaded=false;
             t.Pending = url;
             t.Url = url;
             t.Title = new Uri(url).Host;
             t.Error = "";
             t.Busy = true;
             t.Draft="";
+            SessionChanged();
             ScheduleWidgets();
             StartLoading();
             RefreshPage();
@@ -402,7 +525,7 @@ namespace BrowseTIN
                     var pending=reserve;
                     reserve=null;
                     var controller = await (pending??CreateSurface());
-                    if (closing || !tabs.Contains(t)) { controller.Close(); return; }
+                    if (closing || !tabs.Contains(t) || t.InitEpoch!=attempt) { controller.Close(); return; }
                     t.Controller = controller;
                     controller.ZoomFactor=prefs.DefaultZoom/100.0;
                     controller.IsVisible = t == VisibleTab;
@@ -417,7 +540,7 @@ namespace BrowseTIN
             }
             catch (Exception ex)
             {
-                if (closing || !tabs.Contains(t)) return;
+                if (closing || !tabs.Contains(t) || t.InitEpoch!=attempt) return;
                 if (testing) Console.Error.WriteLine(ex.ToString());
                 if (t.Controller == null) engine = null;
                 FailTab(t, L.T("WebView2 не запустился. Проверьте установку Runtime и доступ к профилю.  •  ") +
@@ -428,6 +551,7 @@ namespace BrowseTIN
         void FailTab(Tab t, string error)
         {
             Release(t);
+            PlanPlayer();
             ReleaseUnusedSurface();
             UpdateTimer();
             t.Error = error;
@@ -447,7 +571,6 @@ namespace BrowseTIN
         {
             var w = t.Web;
             AttachFixture(w);
-            WireVideoMemory(t,w);
             w.Settings.AreHostObjectsAllowed = false;
             w.Settings.IsWebMessageEnabled = false;
             w.Settings.IsPasswordAutosaveEnabled = false;
@@ -470,8 +593,16 @@ namespace BrowseTIN
 
             w.NavigationStarting += delegate(object sender, CoreWebView2NavigationStartingEventArgs e) {
                 if (!Address.IsWeb(e.Uri)) { e.Cancel = true; return; }
+                if(prefs.HttpsOnly && NetworkPrivacy.InsecureRemote(e.Uri))
+                {
+                    e.Cancel=true;
+                    t.Busy=false;
+                    if(t==active) Notice(L.T("HTTP заблокирован режимом HTTPS. Используйте HTTPS или измените настройку."));
+                    UpdateTimer(); RefreshHeader();
+                    return;
+                }
+                ClearMedia(t);PlanPlayer();
                 t.Navigation=e.NavigationId;
-                t.SkippedThumbnails=0;
                 t.Busy = true;
                 t.Pending = e.Uri;
                 if (active == t) { SyncAddress(e.Uri); StartLoading(); }
@@ -498,7 +629,7 @@ namespace BrowseTIN
             };
             w.DocumentTitleChanged += delegate {
                 t.Title = PageTitle(w.DocumentTitle, t.Url);
-                if (active == t) Text = t.Title + "  —  BrowseTIN";
+                if (active == t) Text = t.Title + TitleSuffix;
                 RefreshHeader();
             };
             w.NavigationCompleted += delegate(object sender, CoreWebView2NavigationCompletedEventArgs e) {
@@ -506,12 +637,13 @@ namespace BrowseTIN
                 t.Busy = false;
                 if (Address.IsWeb(w.Source)) t.Url = w.Source;
                 t.Title = PageTitle(w.DocumentTitle, t.Url);
-                if (e.IsSuccess && prefs.KeepHistory)
+                if (e.IsSuccess && prefs.KeepHistory && !privateSession)
                 {
                     prefs.Visit(t.Title, t.Url);
                     Changed(true);
                 }
-                if (active == t) { SyncAddress(t.Url); Text = t.Title + "  —  BrowseTIN"; }
+                if (active == t) { SyncAddress(t.Url); Text = t.Title + TitleSuffix; }
+                SessionChanged();
                 UpdateTimer();
                 RefreshHeader();
             };
@@ -529,13 +661,15 @@ namespace BrowseTIN
                 complete=delegate {
                     if (closing || download.State==CoreWebView2DownloadState.InProgress) return;
                     download.StateChanged-=complete;
-                    t.Transfers--;
+                    t.Transfers=Math.Max(0,t.Transfers-1);
                     UpdateTimer();
                 };
                 download.StateChanged+=complete;
             };
             w.IsDocumentPlayingAudioChanged += delegate {
+                if(closing || t.Controller==null || t.Web!=w)return;
                 t.Playing = w.IsDocumentPlayingAudio;
+                AudioChanged(t);
                 if (t.Playing) Wake(t);
                 UpdateTimer();
                 RefreshHeader();
@@ -569,10 +703,35 @@ namespace BrowseTIN
 
         static string PageTitle(string title, string url)
         {
-            if (String.IsNullOrWhiteSpace(title)) return new Uri(url).Host;
+            Uri uri;
+            string fallback=Uri.TryCreate(url,UriKind.Absolute,out uri)?uri.Host:"BrowseTIN";
+            if (String.IsNullOrWhiteSpace(title)) return fallback;
             string s = new string(title.Take(160).Where(c => !Char.IsControl(c) &&
                 Char.GetUnicodeCategory(c) != System.Globalization.UnicodeCategory.Format).ToArray());
-            return s.Length == 0 ? new Uri(url).Host : s;
+            return s.Length == 0 ? fallback : s;
+        }
+
+        void StopLoading()
+        {
+            var t=active;
+            if(!t.Busy) return;
+            t.Busy=false;
+            if(t.Web!=null)
+            {
+                try { t.Web.Stop(); }
+                catch(Exception) { FailTab(t,L.T("Загрузка отменена. Повторите при необходимости.")); }
+            }
+            else
+            {
+                // A controller created after cancellation is closed, never attached.
+                ClearMedia(t);
+                t.InitEpoch++;
+                t.Pending="";
+                t.Error=L.T("Загрузка отменена. Повторите при необходимости.");
+                RefreshPage();
+            }
+            UpdateTimer();
+            RefreshHeader();
         }
 
         void Reload()
@@ -613,6 +772,7 @@ namespace BrowseTIN
                 case Keys.Control | Keys.L: case Keys.Alt | Keys.D: case Keys.F6: return FocusAddress;
                 case Keys.Control | Keys.Oemcomma: return SettingsMenu;
                 case Keys.Control | Keys.Shift | Keys.N: return OpenNotes;
+                case Keys.Control | Keys.Shift | Keys.P: return OpenPrivate;
                 case Keys.Control | Keys.Shift | Keys.X: return Extensions;
                 case Keys.Control | Keys.K: return OpenFinder;
                 case Keys.Control | Keys.T: return delegate { NewTab(null); };
@@ -642,17 +802,36 @@ namespace BrowseTIN
 
         protected override bool ProcessCmdKey(ref Message msg, Keys keyData)
         {
+            if(active.Home && popup==null && finder==null && heldPin==null)
+            {
+                if(keyData==(Keys.Control|Keys.Alt|Keys.G)){GridMenu();return true;}
+                if(keyData==(Keys.Control|Keys.Alt|Keys.Z)){UndoGrid();return true;}
+                if(Shelf && pinStarts.Count>1 && (keyData==(Keys.Alt|Keys.PageDown) || keyData==(Keys.Alt|Keys.PageUp)))
+                {ChangePins((keyData&Keys.KeyCode)==Keys.PageUp?-1:1);return true;}
+            }
+            if(heldPin!=null && keyData==Keys.Escape){FinishPin(false);return true;}
             Action a = Shortcut(keyData);
             if (a == null) return base.ProcessCmdKey(ref msg, keyData);
             a();
             return true;
         }
 
+        protected override void OnFormClosing(FormClosingEventArgs e)
+        {
+            if(!testing && e.CloseReason==CloseReason.UserClosing && tabs.Any(t=>t.Transfers>0) &&
+                MessageBox.Show(this,L.T("Есть незавершённые загрузки. Закрыть браузер и прервать их?"),
+                    "BrowseTIN",MessageBoxButtons.YesNo,MessageBoxIcon.Warning)!=DialogResult.Yes) e.Cancel=true;
+            base.OnFormClosing(e);
+        }
+
         protected override void OnFormClosed(FormClosedEventArgs e)
         {
+            CaptureSession();
             closing = true;
             if (popup!=null) popup.Dispose();
             sleeper.Stop();
+            mediaClock.Dispose();
+            pinClock.Dispose();
             widgetTick.Dispose();
             DiscardReserve();
             Flush();

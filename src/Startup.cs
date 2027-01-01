@@ -15,7 +15,17 @@ namespace BrowseTIN
         {
             var env=await GetEngine();
             if (closing) throw new OperationCanceledException();
-            var c=await env.CreateCoreWebView2ControllerAsync(Handle);
+            CoreWebView2Controller c;
+            if(privateSession)
+            {
+                var options=env.CreateCoreWebView2ControllerOptions();
+                options.ProfileName="Private";
+                options.IsInPrivateModeEnabled=true;
+                c=await env.CreateCoreWebView2ControllerAsync(Handle,options);
+                if(!c.CoreWebView2.Profile.IsInPrivateModeEnabled)
+                { c.Close(); throw new InvalidOperationException("InPrivate profile not available."); }
+            }
+            else c=await env.CreateCoreWebView2ControllerAsync(Handle);
             try
             {
                 if (closing) throw new OperationCanceledException();
@@ -74,7 +84,7 @@ namespace BrowseTIN
             address.Hint=L.T("Поиск или адрес сайта");
             address.AccessibleName=L.T("Адресная строка");
             search.AccessibleName=L.T("Поиск на новой вкладке");
-            foreach (var t in tabs) if (t.Home) t.Title=L.T("Новая вкладка");
+            foreach (var t in tabs) if (t.Home) t.Title=HomeTitle;
             if (!prefs.Animate) StopMotion();
             if (!prefs.SaveMemory) foreach (var t in tabs) Wake(t);
             var web=tabs.Select(t=>t.Web).FirstOrDefault(w=>w!=null);
@@ -82,6 +92,12 @@ namespace BrowseTIN
             if (!prefs.PrepareNextPage || web==null) DiscardReserve();
             else if (active.Home) Warm();
             UpdateTimer();
+            if(prefs.HidePlayer){foreach(var tab in tabs)ClearMedia(tab);}
+            else foreach(var tab in tabs.Where(t=>t.Playing && t.MediaOrder==0))AudioChanged(tab);
+            PlanPlayer();
+            DropBanner();
+            if(prefs.Wallpaper==0)DropWallpaper();
+            // Cards are keyed by the settings that affect their construction.
             ScheduleWidgets();
             RefreshPage();
             Changed();

@@ -101,7 +101,7 @@ namespace BrowseTIN
             StartPosition = FormStartPosition.CenterScreen;
             DoubleBuffered = true;
             ResizeRedraw = true;
-            BackColor = Color.Black;
+            BackColor = Art.Gray(4);
             Icon = System.Drawing.Icon.ExtractAssociatedIcon(Application.ExecutablePath);
             var screen = Screen.FromPoint(Cursor.Position).WorkingArea;
             MinimumSize = new Size(Px(680),Px(530));
@@ -111,7 +111,7 @@ namespace BrowseTIN
                 MaximizedBounds = screen;
                 WindowState = FormWindowState.Maximized;
             }
-            InitMotion();
+            InitMotion();InitSky();
             address = new Input(13,14,scale) { Hint = L.T("Поиск или адрес сайта"), AccessibleName = L.T("Адресная строка") };
             search = new Input(21,16,scale) { AccessibleName = L.T("Поиск на новой вкладке") };
             address.TextChanged+=delegate {
@@ -127,7 +127,7 @@ namespace BrowseTIN
                     {
                         e.SuppressKeyPress = true;
                         string q = box.Text;
-                        if (e.Alt && Address.Resolve(q,prefs.Engine,true) != null) NewTab(null);
+                        if ((e.Alt || (box==search && prefs.OpenSearchTab && !String.IsNullOrWhiteSpace(q))) && Address.Resolve(q,prefs.Engine,true)!=null) NewTab(null);
                         Submit(q);
                     }
                     else if (e.KeyCode == Keys.Escape)
@@ -143,7 +143,7 @@ namespace BrowseTIN
 
         void DisposeUI()
         {
-            motion.Dispose();
+            skyTimer.Dispose();motion.Dispose();DropWallpaper();
             DropBanner();
             Art.ReleaseFonts();
             notice.Dispose();
@@ -182,12 +182,25 @@ namespace BrowseTIN
             if (widgetBottom>Header)
                 searchTop=Math.Max(searchTop,widgetBottom+8+76);
             searchTop=Math.Min(searchTop,H-(prefs.ShowLinks?222:132));
-            quickTop = searchTop + 90;
+            quickTop = searchTop + (H<620?78:90);
+            if(active.Home && Shelf)MeasurePins();
+            if(Shelf)
+            {
+                // Keep the row fully interactive even on a 680 x 530 window.
+                int gap=prefs.ShowLinks?(SmallLinks?122:176):80;
+                searchTop=PinTop-gap;
+                if(CompactHome)searchTop=Header+Math.Max(7,(searchTop-Header)/2);
+                logoHeight=prefs.ShowArtwork && !CompactHome?Math.Min(logoHeight,Math.Max(0,searchTop-Header-90)):0;
+                if(logoHeight<54)logoHeight=0;
+                quickTop=searchTop+(SmallLinks?68:77);
+            }
             address.SetBounds(Px(209),Px(68)-address.PreferredHeight/2,
                 Math.Max(30,Px(W-209-176)),address.PreferredHeight);
             search.SetBounds(Px(cx-searchWidth/2+70),Px(searchTop+29)-search.PreferredHeight/2,
                 Px(searchWidth-136),search.PreferredHeight);
             search.Visible = active.Home;
+            LayoutPins(active.Home && Shelf);
+            if(Visible && active.Home)ScheduleWidgets();
             search.Hint = String.Format(L.T("Поиск в {0} или адрес сайта"),prefs.Engine);
             search.Invalidate();
             if (active.Controller != null) active.Controller.Bounds = ViewBounds;
@@ -199,6 +212,7 @@ namespace BrowseTIN
             base.OnResize(e);
             if (active==null) return;
             DismissFinder(false);
+            PlanPlayer();
             if (Minimized!=wasMinimized)
             {
                 wasMinimized=Minimized;
@@ -207,9 +221,10 @@ namespace BrowseTIN
                     active.HiddenAt=DateTime.UtcNow;
                     active.RetryAt=DateTime.MinValue;
                     if (active.Controller!=null) active.Controller.IsVisible=false;
+                    pinClock.Stop();
                     StopMotion();
                     DiscardReserve();
-                    DropBanner();
+                    DropBanner();DropWallpaper();
                 }
                 else if (active.Controller!=null)
                 {
@@ -324,6 +339,7 @@ namespace BrowseTIN
             if (source<0 || target<0 || source==target) return;
             tabs.RemoveAt(source);
             tabs.Insert(target,from);
+            SessionChanged();
             if (Animated) { switching=clock.ElapsedMilliseconds; Play(); }
             RefreshHeader();
         }
@@ -370,7 +386,8 @@ namespace BrowseTIN
             }
             if (clip.Bottom<=Px(Header)) return;
             hits=bodyHits;
-            if (active.Home && logoHeight>0 && clip.Bottom<=Px(searchTop-20) && clip.Top>Px(Header+106) && hits.Count!=0)
+            if(active.Home)PaintWallpaper(g);
+            if (active.Home && !CompactHome && logoHeight>0 && clip.Bottom<=Px(searchTop-20) && clip.Top>Px(Header+106) && hits.Count!=0)
             {
                 DrawBanner(g);
                 return;

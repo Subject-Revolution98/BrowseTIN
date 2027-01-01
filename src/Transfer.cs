@@ -18,39 +18,121 @@ namespace BrowseTIN
         public readonly List<Link> Links=new List<Link>();
         readonly HashSet<string> known=new HashSet<string>(StringComparer.Ordinal);
         const int Limit=10000;
-        static readonly Regex Anchors=new Regex(@"<a\b[^>]*?\bhref\s*=\s*[""']([^""']+)[""'][^>]*>(.*?)</a\s*>",
+        static readonly Regex HtmlTokens=new Regex(
+            @"(?<folder><h3\b[^>]*>(?<name>.*?)</h3\s*>)|(?<open><dl\b[^>]*>)|(?<close></dl\s*>)|(?<link><a\b(?<attrs>[^>]*)>(?<title>.*?)</a\s*>)",
             RegexOptions.Singleline|RegexOptions.IgnoreCase|RegexOptions.CultureInvariant,TimeSpan.FromSeconds(2));
+        static readonly Regex Href=new Regex(@"\bhref\s*=\s*(?:""([^""]*)""|'([^']*)'|([^\s>]+))",
+            RegexOptions.IgnoreCase|RegexOptions.CultureInvariant,TimeSpan.FromSeconds(1));
         static readonly Regex Tags=new Regex("<[^>]*>",RegexOptions.None,TimeSpan.FromSeconds(1));
 
-        void Add(string url,string title)
+        void Add(string url,string title,IEnumerable<string> folders=null)
         {
             if (Links.Count>=Limit || !Address.IsWeb(url)) return;
             var uri=new Uri(url);
             if (!known.Add(uri.AbsoluteUri)) return;
             string name=new string((title??"").Trim().Take(140).Where(c=>!Char.IsControl(c) &&
                 Char.GetUnicodeCategory(c)!=System.Globalization.UnicodeCategory.Format).ToArray());
-            Links.Add(new Link(name.Length==0?uri.Host:name,uri.AbsoluteUri));
+            Links.Add(new Link(name.Length==0?uri.Host:name,uri.AbsoluteUri){Folders=Link.NormalizeFolders(folders)});
         }
         static string Value(Dictionary<string,object> node,string key)
         {
             object item;
             return node.TryGetValue(key,out item) ? item as string : null;
         }
-        void ReadTree(object value)
+        void ReadTree(object value,IEnumerable<string> folders=null)
         {
             if (Links.Count==Limit) return;
             var dict=value as Dictionary<string,object>;
             var array=value as object[];
             if (array!=null)
             {
-                foreach (object item in array) ReadTree(item);
+                foreach (object item in array) ReadTree(item,folders);
             }
             else if (dict!=null)
             {
-                Add(Value(dict,"url")??Value(dict,"uri")??Value(dict,"Url"),Value(dict,"name")??Value(dict,"title")??Value(dict,"Name"));
-                foreach (var child in dict.Values) ReadTree(child);
+                string title=Value(dict,"name")??Value(dict,"title")??Value(dict,"Name");
+                string url=Value(dict,"url")??Value(dict,"uri")??Value(dict,"Url");
+                Add(url,title,folders);
+                object children;
+                if(dict.TryGetValue("children",out children) && children is object[])
+                {
+                    var chain=Link.NormalizeFolders((folders??Enumerable.Empty<string>()).Concat(new[]{title}));
+                    ReadTree(children,chain);
+                }
+                else
+                    foreach (var child in dict.Values) ReadTree(child,folders);
             }
         }
+        void ReadHtml(string content)
+        {
+            var folders=new List<string>();
+            string pending=null;
+            foreach(var token in HtmlTokens.Matches(content).Cast<Match>())
+            {
+                if(Links.Count>=Limit) break;
+                if(token.Groups["folder"].Success)
+                    pending=WebUtility.HtmlDecode(Tags.Replace(token.Groups["name"].Value,""));
+                else if(token.Groups["open"].Success)
+                {
+                    if(folders.Count>=128) throw new InvalidDataException("Too many bookmark levels.");
+                    folders.Add(pending); pending=null;
+                }
+                else if(token.Groups["close"].Success)
+                {
+                    if(folders.Count>0) folders.RemoveAt(folders.Count-1);
+                    pending=null;
+                }
+                else
+                {
+                    var href=Href.Match(token.Groups["attrs"].Value);
+                    if(!href.Success) continue;
+                    string url=href.Groups[1].Success?href.Groups[1].Value:
+                        href.Groups[2].Success?href.Groups[2].Value:href.Groups[3].Value;
+                    Add(WebUtility.HtmlDecode(url),WebUtility.HtmlDecode(Tags.Replace(token.Groups["title"].Value,"")),folders);
+                    pending=null;
+                }
+            }
+        }
+
+        sealed class BookmarkNode
+        {
+            internal readonly List<Link> Links=new List<Link>();
+            internal readonly SortedDictionary<string,BookmarkNode> Children=new SortedDictionary<string,BookmarkNode>(StringComparer.CurrentCultureIgnoreCase);
+            internal void Write(StringBuilder output,int depth)
+            {
+                string indent=new string(' ',depth*4);
+                foreach(var link in Links)
+                    output.Append(indent).Append("<DT><A HREF=\"").Append(WebUtility.HtmlEncode(link.Url)).Append("\">")
+                        .Append(WebUtility.HtmlEncode(link.Name)).Append("</A>\r\n");
+                foreach(var entry in Children)
+                {
+                    output.Append(indent).Append("<DT><H3>").Append(WebUtility.HtmlEncode(entry.Key)).Append("</H3>\r\n")
+                        .Append(indent).Append("<DL><p>\r\n");
+                    entry.Value.Write(output,depth+1);
+                    output.Append(indent).Append("</DL><p>\r\n");
+                }
+            }
+        }
+        internal static string ExportBookmarks(IEnumerable<Link> bookmarks)
+        {
+            var root=new BookmarkNode();
+            foreach(var link in bookmarks.Where(x=>x!=null && Address.IsWeb(x.Url)).Take(Limit))
+            {
+                var node=root;
+                foreach(string folder in Link.NormalizeFolders(link.Folders))
+                {
+                    BookmarkNode child;
+                    if(!node.Children.TryGetValue(folder,out child))
+                        node.Children.Add(folder,child=new BookmarkNode());
+                    node=child;
+                }
+                node.Links.Add(link);
+            }
+            var output=new StringBuilder("<!DOCTYPE NETSCAPE-Bookmark-file-1>\r\n<META HTTP-EQUIV=\"Content-Type\" CONTENT=\"text/html; charset=UTF-8\">\r\n<TITLE>BrowseTIN Bookmarks</TITLE>\r\n<H1>BrowseTIN Bookmarks</H1>\r\n<DL><p>\r\n");
+            root.Write(output,1);
+            return output.Append("</DL><p>\r\n").ToString();
+        }
+
         void ReadCsv(string text)
         {
             using (var parser=new Microsoft.VisualBasic.FileIO.TextFieldParser(new StringReader(text)))
@@ -87,11 +169,7 @@ namespace BrowseTIN
                 string content=File.ReadAllText(path).TrimStart();
                 if (content.StartsWith("<"))
                 {
-                    foreach (Match m in Anchors.Matches(content))
-                    {
-                        data.Add(WebUtility.HtmlDecode(m.Groups[1].Value),WebUtility.HtmlDecode(Tags.Replace(m.Groups[2].Value,"")));
-                        if (data.Links.Count==Limit) break;
-                    }
+                    data.ReadHtml(content);
                 }
                 else if (content.StartsWith("{") || content.StartsWith("["))
                     data.ReadTree(Preferences.Serializer().DeserializeObject(content));
@@ -189,12 +267,27 @@ namespace BrowseTIN
                 }
                 Hint(L.T("Или импортируйте отдельный файл: HTML, Bookmarks, JSON, CSV, TXT, History, places.sqlite. Пароли, cookie и сеансы не переносятся."),3);
                 Row(L.T("Импорт закладок"),delegate { ReadImport(0); },true);
+                Row(L.T("Экспорт закладок в HTML"),ExportBookmarks);
                 Row(L.T("Импорт истории"),delegate { ReadImport(1); });
                 Row(L.T("Добавить быстрые ссылки"),delegate { ReadImport(2); });
                 Row(L.T("Открыть вкладки из файла"),delegate { ReadImport(3); });
                 Row(L.T("Настройки из Preferences или prefs.js"),ReadOptions);
                 Hint(L.T("До 10 000 ссылок за раз. Вкладки открываются только после подтверждения. Существующие закладки сохраняются."),3);
             }
+            void ExportBookmarks()
+            {
+                using(var dialog=new SaveFileDialog {Filter="HTML bookmarks|*.html",FileName="BrowseTIN-bookmarks.html",DefaultExt="html",OverwritePrompt=true})
+                {
+                    if(dialog.ShowDialog(this)!=DialogResult.OK) return;
+                    try
+                    {
+                        Preferences.WriteSafely(dialog.FileName,Encoding.UTF8.GetBytes(Transfer.ExportBookmarks(p.Bookmarks)));
+                        Alert(L.T("Закладки сохранены в HTML."));
+                    }
+                    catch(Exception) { Alert(L.T("Не удалось экспортировать закладки.")); }
+                }
+            }
+
             bool ChooseCategories(string browser,out bool bookmarks,out bool history,out bool settings)
             {
                 bookmarks=history=settings=false;
@@ -296,7 +389,7 @@ namespace BrowseTIN
                         Transfer batch=await Task.Run(()=>Transfer.Read(paths,destination==1));
                         var target=destination==0?p.Bookmarks:destination==1?p.History:destination==2?p.Shortcuts:new List<Link>();
                         var existing=new HashSet<string>(target.Select(l=>l.Url),StringComparer.Ordinal);
-                        int room=destination==1?5000-target.Count:destination==2?6-target.Count:destination==3?12:10000;
+                        int room=destination==1?5000-target.Count:destination==2?6-target.Count:destination==3?12:10000-target.Count;
                         var fresh=batch.Links.Where(l=>!existing.Contains(l.Url)).Take(Math.Max(0,room)).ToList();
                         if (fresh.Count==0) { Alert(L.T("Нет новых ссылок или достигнут лимит.")); return; }
                         if (!Confirm(String.Format(L.T("Найдено ссылок: {0}. Добавить {1}?"),batch.Links.Count,fresh.Count)+

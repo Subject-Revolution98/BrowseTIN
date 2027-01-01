@@ -59,7 +59,7 @@ namespace BrowseTIN
         }
         void StopMotion()
         {
-            motion.Stop();
+            motion.Stop();launchAt=-1;
             greetingAt=reveal=ignition=pulse=switching=loadStart=-5000;
             Array.Clear(lift,0,lift.Length);
             hoverSlot=-1;
@@ -76,7 +76,7 @@ namespace BrowseTIN
         }
         void Ignite()
         {
-            if (!Animated || !active.Home || !prefs.ShowArtwork || prefs.CustomImage) return;
+            if (logoHeight==0 || !Animated || !active.Home || !prefs.ShowArtwork || prefs.CustomImage) return;
             ignition=clock.ElapsedMilliseconds;
             Play();
         }
@@ -117,7 +117,7 @@ namespace BrowseTIN
             if (!Animated || !active.Home || !prefs.ShowLinks) return;
             int target=-1;
             for(int i=0;i<CountShortcuts;i++)
-                if (Over(SlotX(i)-SlotStep/2+2,quickTop-7,SlotStep-4,90)) target=i;
+                if (Over(SlotX(i)-SlotStep/2+2,quickTop-7,SlotStep-4,SmallLinks?49:90)) target=i;
             if (target==hoverSlot) return;
             hoverSlot=target;
             Play();
@@ -130,6 +130,12 @@ namespace BrowseTIN
             float dt=Math.Min(1f,Math.Max(1,now-lastFrame)/155f);
             lastFrame=now;
             bool keep=false;
+            if(launchAt>=0)
+            {
+                if(!active.Home || now-launchAt>=LaunchDuration)launchAt=-1;
+                else keep=true;
+                if(active.Home)Invalidate(new Rectangle(Px(cx-Math.Max(360,bannerWidth/2+8)),Px(Header),Px(Math.Max(720,bannerWidth+16)),Px(Math.Max(12,searchTop-Header))));
+            }
             if (switching>=0 || pulse>=0 || loadStart>=0)
             {
                 if (pulse>=0 || activeLine.Width==0) RefreshHeader();
@@ -137,7 +143,7 @@ namespace BrowseTIN
                 if (now-switching>=210) switching=-5000;
                 if (now-pulse>=270) pulse=-5000;
                 if (!active.Busy || now-loadStart>=2450) loadStart=-5000;
-                keep=switching>=0 || pulse>=0 || loadStart>=0;
+                keep=keep || switching>=0 || pulse>=0 || loadStart>=0;
             }
             if (active.Home && greetingAt>=0)
             {
@@ -178,10 +184,10 @@ namespace BrowseTIN
             activeLine=Rectangle.FromLTRB(Px(x+10),Px(6),Px(x+width-11),Px(10));
             long now=clock.ElapsedMilliseconds;
             float t=Animated ? Ease((now-switching)/210f):1;
-            float len=(width-24)*t;
+            float len=Math.Min(48,width-24)*t;
             if (busy) len=Animated?(width-24)*(0.16f+0.74f*Ease((now-loadStart)/2450f)):width-24;
             using (var pen=new Pen(Tail,1.5f))
-                g.DrawLine(pen,x+11,7,x+11+len,7);
+                g.DrawLine(pen,x+13,7,x+13+len,7);
         }
     }
 }

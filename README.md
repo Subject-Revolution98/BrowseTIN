@@ -1,8 +1,62 @@
 # BrowseTIN
 
-Браузер для Windows x64 с чёрно-белым интерфейсом, быстрыми ссылками и режимом сна для фоновых вкладок. Версия 0.3.2beta2 для Microsoft Edge WebView2 (кандидат, исходный код).
+[Скачать BrowseTIN 0.3.2beta2-r7 для Windows x64](https://github.com/Subject-Revolution98/BrowseTIN/releases/download/v0.3.2beta2-r7/BrowseTIN-0.3.2beta2-r7-Windows-x64.zip) · [Все релизы](https://github.com/Subject-Revolution98/BrowseTIN/releases)
 
-![Стартовая вкладка BrowseTIN с чёрно-белым купе](docs/start.png)
+Для проверки r7 используйте PREVIEW.cmd из папки сборки. Файл BrowseTIN.exe без аргументов откроет основной профиль. [Виджеты](docs/Board.png) · [Выбор](docs/Picker.png) · [Масштаб 125%](docs/compact125.png)
+
+Браузер для Windows x64 с тёмным интерфейсом, быстрыми ссылками и режимом сна для фоновых вкладок. Версия 0.3.2beta2-r7 на базе Microsoft Edge WebView2.
+
+![Стартовая вкладка BrowseTIN с чёрно-белым купе](docs/r7-Pinned1280.png)
+
+## 0.3.2beta2-r7
+
+Проверено на Windows x64. В PowerShell из папки исходников выполните
+
+    powershell.exe -NoProfile -File .\build.ps1 -Test -EngineTest -IdleTest
+
+При первой сборке скрипт загружает SDK WebView2 с NuGet и проверяет подписи Microsoft. Если у вас уже есть DLL нужной версии, передайте путь к их папке через параметр `-SdkDirectory`.
+
+[Сетка r7](docs/r7-HomeGrid.png) · [Оформление](docs/r7-Appearance.png) · [Плеер](docs/r7-Deck.png) · [Масштаб 125%](docs/r7-compact125.png)
+
+Прошли 453 проверки в обычном прогоне, 505 в прогоне с WebView2, 142 в приватном. Элемент HTML5 проверялся на локальном беззвучном аудио. В состоянии покоя 1 и 20 пустых вкладок заняли 42,9 и 43,2 МиБ рабочего набора соответственно, без процессов WebView2. Реальный расход зависит от системы. Остальные иллюстрации из r6.
+ Откройте PREVIEW.cmd для запуска в отдельном профиле BrowseTIN-Preview-r7. Справка о новых функциях есть в START.txt.
+
+- Выберите до трёх рядов по четыре колонки. Доступное место зависит от размера окна. В меню карточки можно занять две соседние колонки.
+- Меню «Мои раскладки» открывается с помощью Ctrl + Alt + G. Доступны три независимые схемы виджетов. Данные задач и заметок остаются общими. В пределах сеанса Ctrl + Alt + Z отменяет до 20 изменений.
+- Настраиваемые обои хранятся только в локальном профиле. Программа сохраняет отдельную уменьшенную копию в JPEG. Приватное окно использует встроенный фон.
+- Живое небо выключено по умолчанию. При смене вкладки, сворачивании и отключении анимаций эффект приостанавливается.
+- В медиапанели нажмите эквалайзер для точной перемотки и изменения громкости элемента HTML5. Системная громкость не меняется.
+- Сборка использует build.ps1 с прежней проверкой подписи и версии SDK. В тестах добавлены широкие карточки, постраничная навигация, восстановление раскладок и действия медиапанели.
+
+## 0.3.2beta2-r6
+
+[Оформление](docs/Appearance.png) · [Закат](docs/Scene2.png)
+
+- Порядок виджетов сохраняется между запусками. Добавление из каталога не меняет расположение остальных карточек.
+- Темы «Графит», «Сияние» и «Закат» работают локально. В настройках можно скрыть надпись BrowseTIN и сжать быстрые ссылки.
+- Для поиска с главной можно выбрать открытие в новой вкладке. В разделе «Оформление» можно уменьшить частоту обновления виджетов.
+- При перестановке виджетов на одной странице сохраняются элементы ввода. Скрытый ряд приостанавливает обновления.
+
+[Новая вкладка и плеер](docs/Media.png) · [Компактный вид](docs/MediaCompact.png)
+
+На новой вкладке нажмите «+ На главную», отметьте нужные виджеты и сохраните.
+Все 20 виджетов доступны как карточки. Верхние часы, приветствие, заметки и таймер настраиваются отдельно.
+Перетащите карточку за заголовок. Esc отменяет перенос. Нажмите на шесть точек для перемещения между страницами.
+В «Оформлении» выберите фон, затемнение, анимацию запуска, формат часов и число карточек в ряду.
+Чтобы защитить порядок карточек от случайного перетаскивания, включите «Зафиксировать порядок».
+Остальные карточки листайте стрелками внизу. Кнопка со стрелкой вниз сворачивает ряд.
+В «Списке дел» вводите задачу и нажимайте Enter. Правый клик в списке открывает редактирование.
+«Виджеты» открывает отдельный каталог.
+
+Когда вкладка воспроизводит звук, вверху появляется плеер. Нажмите на название, чтобы вернуться к источнику.
+Пауза и перемотка работают с доступными плеерами HTML5. Шаг перемотки можно менять (5, 10, 15 или 30 секунд).
+На узкой панели кнопки перемотки скрываются. Крестик скрывает панель и не останавливает звук.
+Для ручного вызова щёлкните правой кнопкой по вкладке и выберите «Медиапанель во вкладках».
+Панель можно отключить в основных настройках. Для встроенных плееров в сторонних фреймах,
+трансляций и сайтов с ограничениями используйте кнопки самой страницы.
+
+
+Сборка r6 протестирована на Windows x64 через build.ps1 -Test -EngineTest -IdleTest. Для проверки кнопок плеера используется локальная беззвучная дорожка. Внешние сайты могут ограничивать управление медиа.
 
 ## Изменения в 0.3.2beta2 (кандидат)
 
@@ -168,6 +222,22 @@ Ctrl+Shift+X открывает менеджер с каталогами Chrome 
 
 В GitHub Actions сценарий `.github/workflows/windows.yml` собирает приложение, выполняет автономные проверки и сохраняет сборку в артефактах запуска. Публикация релиза выполняется отдельно.
 
-[Архивная демонстрация версии 0.2](docs/BrowseTIN-demo.mp4)
+
 
 Условия распространения компонентов Microsoft приведены в [THIRD-PARTY-NOTICES.txt](THIRD-PARTY-NOTICES.txt).
+
+
+## 0.3.2beta2-r4
+
+Новый интерфейс, витрина и панель 20 виджетов. Убран перехват изображений YouTube. Старый флаг в профиле игнорируется и исчезает при следующем сохранении. Для отдельного профиля запускайте PREVIEW.cmd.
+
+## BrowseTIN 0.3.2beta2-r7 for Windows x64
+
+- Run PREVIEW.cmd to test from a separate BrowseTIN-Preview-r7 Windows profile; BrowseTIN.exe continues to use the existing regular profile.
+- Ctrl+Shift+P opens a private window: a separate WebView2 InPrivate profile, no regular browser history/preferences, strict tracking and HTTPS-only by default, extensions disabled. It retains the configured proxy; it is not VPN, IP or DNS anonymity.
+- Shift+Esc or Performance > unload background tabs closes WebView2 controllers while retaining their URLs; active pages, downloads, audio and pending navigations are excluded. Returning to a tab reloads it and unsaved page state may be lost. This is distinct from the normal background suspension feature. It does not reduce the memory required by one active YouTube player.
+- Optional session restore saves at most 40 URL/title pairs in DPAPI-encrypted preferences. The start page stays unloaded until a restored tab is selected.
+- Install trusted unpacked Chromium extensions via folder, manifest, installed Chrome/Edge/Brave folder or ZIP; files are copied to a managed immutable snapshot. CRX, XPI and direct store installation remain unsupported. Updates must be installed manually. Some WebView2 extension UI/APIs remain unsupported.
+- HTML bookmark import and Chromium JSON preserve folder hierarchy; the HTML export is compatible with bookmark import in other browsers. Firefox SQLite import remains flat; passwords, cookies and signed-in sessions are not transferred.
+- Widget chooser has a responsive grid, search, presets and counts. Notes support pinning, timestamps, word count and TXT export.
+- Windows verification: build.ps1 -Test -EngineTest -IdleTest includes actual WebView2 test pages, InPrivate, HTTPS navigation guard, extension CSS, managed copies, ZIP traversal rejection, lazy restoration and background controller release.

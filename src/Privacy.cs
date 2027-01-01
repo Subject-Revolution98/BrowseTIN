@@ -26,6 +26,23 @@ namespace BrowseTIN
             return true;
         }
 
+        // Only top-level HTTP navigation is upgraded or blocked. Mixed content
+        // is still handled by WebView2. This is not an anonymity feature.
+        internal static bool InsecureRemote(string url)
+        {
+            Uri uri;
+            return Uri.TryCreate(url,UriKind.Absolute,out uri) &&
+                uri.Scheme=="http" && !uri.IsLoopback;
+        }
+
+        internal static string Upgrade(string url)
+        {
+            if(!InsecureRemote(url)) return url;
+            var old=new Uri(url);
+            var next=new UriBuilder(old){Scheme="https",Port=old.IsDefaultPort?-1:old.Port};
+            return next.Uri.AbsoluteUri;
+        }
+
         internal static string BrowserArguments(string endpoint)
         {
             string normalized;

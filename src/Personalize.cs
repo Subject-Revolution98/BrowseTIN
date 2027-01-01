@@ -29,6 +29,7 @@ namespace BrowseTIN
         void ApplyTheme()
         {
             Art.SetTheme(prefs.AccentColor,prefs.SurfaceColor);
+            BackColor=Art.Gray(4);
             if (address!=null) address.BackColor=Art.Gray(13);
             if (search!=null) search.BackColor=Art.Gray(21);
             DropBanner();
@@ -42,10 +43,24 @@ namespace BrowseTIN
                 y+=10;
                 Caption(L.T("Цветовая тема"),3,y,Wide,30,19,244);
                 y+=34;
+                string[] accents={"#72E4CE","#A8B9FF","#FBB878","#FF96BA","#C4A2FF","#B8EA72"};
+                string[] surfaces={"#192E55","#182663","#522A26","#511B3A","#382061","#203F28"};
+                for(int i=0;i<accents.Length;i++)
+                {
+                    int n=i;
+                    var chip=Put(page,new Button {BackColor=ThemeColors.Parse(accents[i],"#72E4CE"),ForeColor=Color.Black,
+                        FlatStyle=FlatStyle.Flat,Cursor=Cursors.Hand,UseVisualStyleBackColor=false,
+                        Text=p.AccentColor==accents[i] && p.SurfaceColor==surfaces[i]?"✓":"",
+                        AccessibleName=L.T("Цветовая тема")+" "+(i+1)},3+i*99,y,90,34);
+                    chip.FlatAppearance.BorderSize=0;
+                    details.SetToolTip(chip,accents[i]+"  /  "+surfaces[i]);
+                    chip.Click+=delegate{p.AccentColor=accents[n];p.SurfaceColor=surfaces[n];RefreshTheme();};
+                }
+                y+=46;
                 AddColor(L.T("Акцент"),true);
                 AddColor(L.T("Оттенок интерфейса"),false);
-                Row(L.T("Вернуть чёрно-белую тему"),delegate {
-                    p.AccentColor="#FF8597"; p.SurfaceColor="#000000";
+                Row(L.T("Вернуть стандартную тему"),delegate {
+                    p.AccentColor="#72E4CE"; p.SurfaceColor="#192E55";
                     RefreshTheme();
                 });
             }
@@ -53,11 +68,11 @@ namespace BrowseTIN
             {
                 Caption(name,3,y,286,39,15,221);
                 string current=accent?p.AccentColor:p.SurfaceColor;
-                var swatch=Put(page,new Panel {BackColor=ThemeColors.Parse(current,accent?"#FF8597":"#000000"),
+                var swatch=Put(page,new Panel {BackColor=ThemeColors.Parse(current,accent?"#72E4CE":"#192E55"),
                     BorderStyle=BorderStyle.FixedSingle},303,y+7,28,28);
                 swatch.AccessibleName=name+" "+current;
-                Btn(page,current??"#000000",342,y+1,250,38,delegate {
-                    using(var dialog=new ColorDialog {Color=ThemeColors.Parse(current,accent?"#FF8597":"#000000"),FullOpen=true})
+                Btn(page,current??"#192E55",342,y+1,250,38,delegate {
+                    using(var dialog=new ColorDialog {Color=ThemeColors.Parse(current,accent?"#72E4CE":"#192E55"),FullOpen=true})
                     {
                         if (dialog.ShowDialog(this)!=DialogResult.OK) return;
                         if (accent) p.AccentColor=ThemeColors.Hex(dialog.Color);

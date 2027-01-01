@@ -18,15 +18,16 @@ namespace BrowseTIN
             if (closing) return;
             widgetTick.Stop();
             bool homeVisible=Visible && !Minimized && active.Home;
-            bool showTime=homeVisible && (prefs.ShowClock || prefs.Greet);
+            bool showTime=homeVisible && !CompactHome && (prefs.ShowClock || prefs.Greet);
             if (!running && !showTime) return;
             var now=DateTime.Now;
             int delay=showTime ? 60000-(now.Second*1000+now.Millisecond) : 3600000;
+            if(showTime && prefs.ShowClock && prefs.ShowSeconds && !prefs.QuietWidgets)delay=1000-now.Millisecond;
             if (running)
             {
                 long ms=Math.Max(1,finishAt-clock.ElapsedMilliseconds);
                 delay=(int)Math.Min(delay,ms);
-                if (homeVisible && prefs.ShowFocus)
+                if (homeVisible && ((!CompactHome && prefs.ShowFocus) || (Shelf && pinCards.Exists(c=>c.Id==3))))
                     delay=Math.Min(delay,(int)((ms-1)%1000)+6);
             }
             widgetTick.Interval=Math.Max(40,delay);
@@ -43,6 +44,7 @@ namespace BrowseTIN
                 Notice(L.T("Время вышло. Пора отдохнуть!"));
             }
             if (active.Home && !Minimized) Invalidate(new Rectangle(0,Px(Header),Width,Px(110)));
+            RefreshPins();
             ScheduleWidgets();
         }
 
@@ -85,12 +87,20 @@ namespace BrowseTIN
             var now=DateTime.Now;
             int w=WidgetWidth;
             int y=Header+22;
+            if (prefs.ShowClock || prefs.Greet)
+            {
+                int h=(prefs.ShowClock?36:0)+(prefs.Greet?27:0);
+                Art.PaintBox(g,16,y-6,w+22,h+12,16,Art.Gray(15),Art.Gray(36));
+                Art.PaintBox(g,17,y+9,3,h-18,1.5f,Tail,Color.Transparent);
+            }
             if (prefs.ShowClock)
             {
-                Art.Label(g,now.ToString("HH:mm"),27,y-2,89,35,29,244,false,"Segoe UI Semibold");
+                bool seconds=prefs.ShowSeconds && !prefs.QuietWidgets;
+                string stamp=now.ToString((prefs.Use24Hour?"HH:mm":"h:mm")+(seconds?":ss":"")+(prefs.Use24Hour?"":" tt"),CultureInfo.InvariantCulture);
+                Art.Label(g,stamp,27,y-2,89,35,stamp.Length>8?14:stamp.Length>5?19:29,244,false,"Segoe UI Semibold");
                 string date=now.ToString("dd MMMM",L.Culture);
                 // Reserve the whole remaining left column, fit long month names.
-                float dateWidth=w-70, dateSize=W<920?12:14;
+                float dateWidth=w-78, dateSize=W<920?12:14;
                 using(var font=new Font("Segoe UI",dateSize,GraphicsUnit.Pixel))
                 {
                     float measured=g.MeasureString(date,font).Width;
@@ -119,8 +129,8 @@ namespace BrowseTIN
             if (prefs.ShowNotes)
             {
                 bool hot=Over(x,y,144,34);
-                Art.Box(g,x,y,144,34,10,hot?33:16,hot?85:46);
-                using(var pen=new Pen(Art.Gray(222),1.3f))
+                Art.PaintBox(g,x,y,144,34,12,Art.Gray(hot?33:16),hot?Tail:Art.Gray(46));
+                using(var pen=new Pen(Tail,1.3f))
                 {
                     g.DrawRectangle(pen,x+14,y+10,12,14);
                     g.DrawLine(pen,x+17,y+14,x+23,y+14);
@@ -135,7 +145,7 @@ namespace BrowseTIN
             {
                 int seconds=LeftSeconds();
                 bool play=Over(x,y,34,34), edit=Over(x+34,y,78,34), reset=Over(x+112,y,32,34);
-                Art.Box(g,x,y,144,34,10,16,play||edit||reset?80:46);
+                Art.PaintBox(g,x,y,144,34,12,Art.Gray(16),play||edit||reset||running?Tail:Art.Gray(46));
                 if (edit) Art.Box(g,x+35,y+3,76,28,7,39,-1);
                 using (var p=new Pen(running?Tail:Art.Gray(play?255:206),1.6f))
                 {
@@ -145,7 +155,7 @@ namespace BrowseTIN
                         g.DrawLine(p,x+17,y+14,x+17,y+20);
                         g.DrawLine(p,x+21,y+14,x+21,y+20);
                     }
-                    else g.FillPolygon(Brushes.White,new[]{new Point(x+17,y+13),new Point(x+23,y+17),new Point(x+17,y+21)});
+                    else using(var ink=new SolidBrush(Tail)) g.FillPolygon(ink,new[]{new Point(x+17,y+13),new Point(x+23,y+17),new Point(x+17,y+21)});
                 }
                 Art.Label(g,DurationText(seconds),x+35,y,66,34,seconds>=6000?14:16,
                     timerCompleted?255:edit?255:231,true,"Consolas");

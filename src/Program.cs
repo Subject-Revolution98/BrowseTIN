@@ -3,24 +3,56 @@ using System.IO;
 using System.Reflection;
 using System.Windows.Forms;
 
-[assembly: AssemblyTitle("BrowseTIN 0.3.2beta2")]
+[assembly: AssemblyTitle("BrowseTIN 0.3.2beta2-r7")]
 [assembly: AssemblyProduct("BrowseTIN")]
 [assembly: AssemblyVersion("0.3.2.0")]
-[assembly: AssemblyFileVersion("0.3.2.2")]
-[assembly: AssemblyInformationalVersion("0.3.2beta2-r2")]
+[assembly: AssemblyFileVersion("0.3.2.7")]
+[assembly: AssemblyInformationalVersion("0.3.2beta2-r7")]
 
 namespace BrowseTIN
 {
     internal static class Program
     {
-        internal const string ReleaseName="0.3.2beta2";
+        internal const string ReleaseName="0.3.2beta2-r7";
+        internal static string ProfileDirectory(string local,bool preview) { return Path.Combine(local,preview?"BrowseTIN-Preview-r7":"BrowseTIN"); }
+        // No user profile data are copied into this session. Retain the
+        // explicitly selected network route so Private does not bypass a proxy.
+        static void RunPrivate(string normalProfile)
+        {
+            Preferences settings;
+            try { settings=Preferences.Load(Path.Combine(normalProfile,"preferences.json")); }
+            catch(Exception)
+            {
+                MessageBox.Show(L.T("Не удалось прочитать сетевые настройки. Приватное окно не открыто."),"BrowseTIN");
+                return;
+            }
+            string root=Path.Combine(Path.GetTempPath(),"BrowseTIN-Private-"+Guid.NewGuid().ToString("N"));
+            try { Application.Run(new Browser(root,false,true,settings)); }
+            finally
+            {
+                // Only this newly generated session folder is eligible for cleanup.
+                // WebView2 may still shut down; use bounded retries and leave locked files alone.
+                for(int attempt=0;attempt<4;attempt++)
+                {
+                    try { if(Directory.Exists(root)) Directory.Delete(root,true); break; }
+                    catch(IOException) { System.Threading.Thread.Sleep(250); }
+                    catch(UnauthorizedAccessException) { System.Threading.Thread.Sleep(250); }
+                }
+            }
+        }
         [STAThread]
-        static void Main()
+        static void Main(string[] args)
         {
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
-            var root = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),"BrowseTIN");
-            using (var single = new System.Threading.Mutex(false, @"Local\BrowseTIN.Desktop.01"))
+            bool preview=Array.IndexOf(args,"--preview")>=0;
+            var root=ProfileDirectory(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),preview);
+            if(Array.IndexOf(args,"--private")>=0)
+            {
+                RunPrivate(root);
+                return;
+            }
+            using (var single = new System.Threading.Mutex(false, preview?@"Local\BrowseTIN.Preview.r7":@"Local\BrowseTIN.Desktop.01"))
             {
                 bool obtained;
                 try { obtained = single.WaitOne(0); }

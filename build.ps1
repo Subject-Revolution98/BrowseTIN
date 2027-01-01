@@ -42,6 +42,7 @@ foreach ($dll in @($core, $loader)) {
 if ([Reflection.AssemblyName]::GetAssemblyName($core).Version.ToString() -ne $version) { throw 'Wrong SDK version' }
 Copy-Item -LiteralPath (Join-Path $root 'THIRD-PARTY-NOTICES.txt') -Destination $out -Force
 Copy-Item -LiteralPath (Join-Path $root 'START.txt') -Destination $out -Force
+Copy-Item -LiteralPath (Join-Path $root 'PREVIEW.cmd') -Destination $out -Force
 
 # Package the photograph once. Icons use the same artwork with a tighter frame.
 Add-Type -AssemblyName PresentationCore
@@ -107,7 +108,7 @@ $files = @(Get-ChildItem -LiteralPath (Join-Path $root 'src') -Filter '*.cs' | F
 $manifest = Join-Path $root 'src\App.manifest'
 $common = @('/nologo','/optimize+','/platform:x64','/codepage:65001','/warn:4','/warnaserror+',
     "/win32manifest:$manifest", "/win32icon:$icon", "/resource:$resource,night.jpg",
-    "/resource:$root\src\Languages.txt,Languages.txt", '/r:System.Security.dll', '/r:Microsoft.VisualBasic.dll', '/r:System.Web.Extensions.dll',"/r:$core")
+    "/resource:$root\src\Languages.txt,Languages.txt", '/r:System.Security.dll', '/r:Microsoft.VisualBasic.dll', '/r:System.Web.Extensions.dll', '/r:System.IO.Compression.dll',"/r:$core")
 & $compiler @common /target:winexe "/out:$out\BrowseTIN.exe" @files
 if ($LASTEXITCODE) { throw 'Build failed' }
 if ($Test -or $EngineTest) {
@@ -120,6 +121,8 @@ if ($Test -or $EngineTest) {
     if ($EngineTest) {
         & "$obj\Checks.exe" --engine
         if ($LASTEXITCODE) { throw 'WebView2 smoke test failed' }
+        & "$obj\Checks.exe" --private-engine
+        if ($LASTEXITCODE) { throw 'Private WebView2 smoke test failed' }
     }
 }
 if ($DesktopTest) {

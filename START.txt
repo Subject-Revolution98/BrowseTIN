@@ -1,9 +1,37 @@
-BrowseTIN 0.3.2beta2   /   Windows x64
+BrowseTIN 0.3.2beta2-r7   /   Windows x64
 
-Распакуйте весь архив и запустите BrowseTIN.exe.
-Перед запуском закройте предыдущую версию BrowseTIN.
-При обновлении старый файл настроек будет зашифрован для вашей учётной записи Windows.
-Версия 0.2 не сможет прочитать обновлённый файл. Для отката заранее сохраните его копию.
+Для тестирования распакуйте весь архив и откройте PREVIEW.cmd.
+Отдельный профиль r7 хранится в %LOCALAPPDATA%\BrowseTIN-Preview-r7.
+Прямой запуск BrowseTIN.exe использует основной профиль. Для проверки r7 используйте PREVIEW.cmd.
+Новое в r7
+
+Ctrl + Alt + G или правая кнопка на «На главную» открывает меню раскладок.
+Сохраните свои варианты «Работа», «Отдых» и «Учёба». Они меняют сетку, состав и порядок виджетов.
+Ctrl + Alt + Z отменяет изменения сетки в этом сеансе. Alt + PgUp и Alt + PgDn листают страницы.
+Шесть точек в заголовке карточки открывают меню ширины и перемещения.
+В «Оформлении» можно выбрать до трёх рядов, свою картинку на весь фон и готовые палитры.
+«Живое небо» работает в темах «Сияние» и «Закат», если разрешена анимация.
+Щелчок по эквалайзеру в плеере открывает ползунки позиции и громкости.
+Для проверки используйте PREVIEW.cmd.
+
+На новой вкладке нажмите «+ На главную», отметьте нужные виджеты и сохраните.
+Все 20 виджетов доступны как карточки. Верхние часы, приветствие, заметки и таймер настраиваются отдельно.
+Перетащите карточку за заголовок. Esc отменяет перенос. Нажмите на шесть точек для перемещения между страницами.
+В «Оформлении» выберите фон, затемнение, анимацию запуска, формат часов и число карточек в ряду.
+Чтобы защитить порядок карточек от случайного перетаскивания, включите «Зафиксировать порядок».
+Остальные карточки листайте стрелками внизу. Кнопка со стрелкой вниз сворачивает ряд.
+В «Списке дел» вводите задачу и нажимайте Enter. Правый клик в списке открывает редактирование.
+«Виджеты» открывает отдельный каталог.
+
+Когда вкладка воспроизводит звук, вверху появляется плеер. Нажмите на название, чтобы вернуться к источнику.
+Пауза и перемотка работают с доступными плеерами HTML5. Шаг перемотки можно менять (5, 10, 15 или 30 секунд).
+На узкой панели кнопки перемотки скрываются. Крестик скрывает панель и не останавливает звук.
+Для ручного вызова щёлкните правой кнопкой по вкладке и выберите «Медиапанель во вкладках».
+Панель можно отключить в основных настройках. Для встроенных плееров в сторонних фреймах,
+трансляций и сайтов с ограничениями используйте кнопки самой страницы.
+
+BrowseTIN больше не блокирует фотографии и миниатюры YouTube.
+
 Оставьте обе библиотеки DLL в одной папке с программой.
 
 Нужны Windows 10 или 11 x64, .NET Framework 4.8 и Microsoft Edge WebView2 Runtime x64.
@@ -35,7 +63,7 @@ Shift+Esc      Расход памяти интерфейса и сайтов
 Нажмите правой кнопкой мыши на быструю ссылку, чтобы изменить её.
 Луна на вкладке означает, что движок приостановил эту вкладку.
 
-Настройки, история и данные сайтов сохраняются в %LOCALAPPDATA%\BrowseTIN.
+Настройки, история и данные сайтов при прямом запуске сохраняются в %LOCALAPPDATA%\BrowseTIN.
 Запись истории BrowseTIN можно отключить в настройках.
 Очистка истории не затрагивает cookie и данные сайтов в WebView2.
 
@@ -48,10 +76,15 @@ Shift+Esc      Расход памяти интерфейса и сайтов
 В разделе «Импорт данных» выберите файл с закладками, историей, адресами или настройками.
 Перед выбором базы закройте исходный браузер. Пароли и cookie не переносятся.
 Каталоги расширений доступны для просмотра. Устанавливать можно совместимые
-расширения Chromium из папки с manifest.json. Оставьте эту папку на месте.
-Обратная связь заработает после настройки будущего репозитория GitHub.
+расширения Chromium из папки с manifest.json или ZIP. Браузер сохраняет свою копию.
+Обновлять расширения нужно вручную.
 
 Это тестовая версия без синхронизации и автообновления оболочки.
 Исполняемый файл не подписан сертификатом издателя.
 
-0.3.2beta2 / memory revision 2: Shift+Esc > YouTube lightweight viewing (opt-in; reload the video page). Skips recommendation thumbnails only, does not change playback quality. Reclaim tab JS memory requests garbage collection and reports JavaScript heap before/after, not total process RAM.
+YouTube images load normally. Reclaim tab JS memory requests garbage collection and reports JavaScript heap before/after, not total process RAM.
+
+
+Beta 2, revision 7. Run PREVIEW.cmd for a separate %LOCALAPPDATA%\BrowseTIN-Preview-r7 profile. Normal BrowseTIN.exe keeps the existing profile. Shift+Esc > Unload background tabs: closes inactive page controllers and reloads on selection; forms and position can be lost. Active audio, navigations and downloads are protected. Extensions now install from a managed copy, not a changing source folder. Updates are manual.
+
+Ctrl+Shift+P opens a separate InPrivate window with no BrowseTIN history, strict tracking, HTTPS-only, no extensions, and the configured proxy route. It does not hide your IP or DNS. Import > Export bookmarks to HTML supports nested folders; HTML and Chromium JSON imports retain folder structure. Firefox SQLite imports remain flat.

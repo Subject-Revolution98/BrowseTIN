@@ -44,12 +44,17 @@ namespace BrowseTIN
 
         ToolStripMenuItem Option(ContextMenuStrip menu,string title,Action handler,string keys="")
         {
+            return Option(menu.Items,title,handler,keys);
+        }
+
+        ToolStripMenuItem Option(ToolStripItemCollection items,string title,Action handler,string keys="")
+        {
             var opt = new ToolStripMenuItem(title.Replace("&","&&")) {
                 ShortcutKeyDisplayString=keys, Enabled=handler!=null, ForeColor=Art.Gray(235),
                 Padding=new Padding(Px(10),Px(6),Px(10),Px(6))
             };
             if (handler!=null) opt.Click+=delegate { Later(handler); };
-            menu.Items.Add(opt);
+            items.Add(opt);
             return opt;
         }
 
@@ -61,7 +66,9 @@ namespace BrowseTIN
         void MainMenu()
         {
             var m=MenuBox();
+            if(privateSession) Option(m,L.T("Приватный режим: IP не скрывается"),null);
             Option(m,L.T("Новая вкладка"),delegate { NewTab(null); },"Ctrl+T");
+            if(!privateSession) Option(m,L.T("Приватное окно"),OpenPrivate,"Ctrl+Shift+P");
             Option(m,L.T("Быстрый поиск"),OpenFinder,"Ctrl+K");
             if (closed.Count!=0) Option(m,L.T("Вернуть закрытую вкладку"),UndoClose,"Ctrl+Shift+T");
             m.Items.Add(new ToolStripSeparator());
@@ -136,6 +143,7 @@ namespace BrowseTIN
                 tabs.Count,tabs.Count(t=>t.Sleeping),MiB(ui),count,MiB(sites),MiB(ui+sites));
             report+="\r\n\r\n"+L.T("Рабочий набор процессов")+"  ·  "+MiB(uiWorking+sitesWorking)+
                 "\r\n"+L.T("Общие страницы могут учитываться несколько раз.");
+            if (tabs.Any(t=>t.Unloaded)) report+="\r\n"+String.Format(L.T("Выгружено вкладок: {0}"),tabs.Count(t=>t.Unloaded));
             if (groups.Count>0)
             {
                 report+="\r\n\r\n"+L.T("WebView2: приватная память по типам процессов");
@@ -143,7 +151,6 @@ namespace BrowseTIN
             }
             if (prefs.LowMemoryActive && active.MemoryTargetUnavailable)
                 report+="\r\n"+L.T("Лимит памяти не поддерживается текущим Runtime.");
-            if (prefs.LightVideo) report+="\r\n"+L.T("Пропущено миниатюр YouTube")+"  ·  "+active.SkippedThumbnails;
             if (partial) report+=L.T("\r\nДоступны данные только части процессов WebView2.");
             var menu=MenuBox();
             foreach (string line in report.Split(new[]{"\r\n"},StringSplitOptions.None))
@@ -154,8 +161,8 @@ namespace BrowseTIN
             menu.Items.Add(new ToolStripSeparator());
             Option(menu,L.T("Экономия памяти активной вкладки (эксперимент)"),ToggleActiveMemoryTarget,
                 prefs.LowMemoryActive?"✓":"");
-            Option(menu,L.T("YouTube: облегчённый просмотр"),ToggleLightVideo,prefs.LightVideo?"✓":"");
             Option(menu,L.T("Освободить JS-память вкладки"),active.Web!=null && !active.Busy && active.Transfers==0 && !active.CollectingHeap?(Action)ReclaimPageMemory:null);
+            Option(menu,L.T("Выгрузить фоновые вкладки"),tabs.Any(t=>t.Controller!=null && CanUnload(t,active))?(Action)delegate { UnloadTabs(); }:null);
             TopMenu(menu);
         }
 
@@ -243,8 +250,21 @@ namespace BrowseTIN
                 foreach (var item in items.Take(100))
                 {
                     var link=item;
-                    var option=Option(menu,Short(link.Name), delegate { Navigate(link.Url); });
-                    option.ToolTipText=Short(link.Url);
+                    var owner=menu.Items;
+                    if(!history)
+                        foreach(string folder in Link.NormalizeFolders(link.Folders))
+                        {
+                            var group=owner.OfType<ToolStripMenuItem>().FirstOrDefault(x=>x.Tag is string && (string)x.Tag==folder);
+                            if(group==null)
+                            {
+                                group=Option(owner,Short(folder),delegate { });
+                                group.Tag=folder;
+                                group.ToolTipText=folder;
+                            }
+                            owner=group.DropDownItems;
+                        }
+                    var option=Option(owner,Short(link.Name), delegate { Navigate(link.Url); });
+                    option.ToolTipText=link.Url;
                     option.ShortcutKeyDisplayString=Short(new Uri(link.Url).Host);
                 }
                 if (items.Count>100) {
@@ -270,6 +290,9 @@ namespace BrowseTIN
         {
             var menu=MenuBox();
             Option(menu,L.T("Дублировать"),delegate { NewTab(t.Url); });
+            if(t.Controller!=null && CanUnload(t,active))
+                Option(menu,L.T("Выгрузить вкладку"),delegate { UnloadTabs(t); });
+            if(t.Web!=null && !prefs.HidePlayer) Option(menu,L.T("Медиапанель во вкладках"),delegate{ShowPlayer(t);});
             if (t.Web!=null) Option(menu,t.Muted?L.T("Включить звук"):L.T("Выключить звук"),
                 delegate { if (t.Web!=null) t.Web.IsMuted=!t.Muted; });
             Option(menu,L.T("Закрыть вкладку"),delegate { CloseTab(t); });

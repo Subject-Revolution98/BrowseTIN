@@ -69,16 +69,6 @@ namespace BrowseTIN
             Check(!Browser.ShouldLowerMemoryTarget(one,one,true,false),"active normal default");
             Check(!Browser.ShouldLowerMemoryTarget(one,two,false,false),"memory saver off");
             Check(Browser.ShouldLowerMemoryTarget(one,one,true,true),"active low explicit opt-in");
-            const string watch="https://www.youtube.com/watch?v=sample";
-            var image=CoreWebView2WebResourceContext.Image;
-            Check(Browser.SkipVideoThumbnail(watch,"https://i.ytimg.com/vi/sample/hqdefault.jpg",image),"watch thumbnail skipped");
-            Check(Browser.SkipVideoThumbnail(watch,"https://i.ytimg.com/an_webp/sample/default.webp",image),"animated thumbnail skipped");
-            Check(!Browser.SkipVideoThumbnail("https://www.youtube.com/","https://i.ytimg.com/vi/sample/hqdefault.jpg",image),"homepage thumbnails preserved");
-            Check(!Browser.SkipVideoThumbnail("https://www.youtube.com.evil.test/watch","https://i.ytimg.com/vi/sample/hqdefault.jpg",image),"other sites preserved");
-            Check(!Browser.SkipVideoThumbnail(watch,"https://i.ytimg.com.evil.test/vi/sample/hqdefault.jpg",image),"other hosts preserved");
-            Check(!Browser.SkipVideoThumbnail(watch,"https://r1.googlevideo.com/videoplayback",CoreWebView2WebResourceContext.Media),"video preserved");
-            Check(!Browser.SkipVideoThumbnail(watch,"https://i.ytimg.com/vi/sample/hqdefault.jpg",CoreWebView2WebResourceContext.Media),"non-image requests preserved");
-            Check(!Browser.SkipVideoThumbnail(watch,"https://i.ytimg.com/sb/sample/storyboard.jpg",image),"seek previews preserved");
             one.Playing=true;
             Check(!Browser.ShouldLowerMemoryTarget(one,two,true,false),"background audio stays normal");
             one.Playing=false;
@@ -104,13 +94,14 @@ namespace BrowseTIN
             Check(Browser.ReadyToSleep(one,null,now,15),"minimized window");
             one.Sleeping=true;
             Check(!Browser.ReadyToSleep(one,null,now,15),"skip suspended tabs");
-            File.WriteAllText(file,"{\"Engine\":\"Google\",\"KeepHistory\":true}");
+            File.WriteAllText(file,"{\"Engine\":\"Google\",\"KeepHistory\":true,\"LightVideo\":true}");
             p=Preferences.Load(file);
-            Check(p.Animate && p.SleepSeconds==60 && !p.CustomImage && !p.LowMemoryActive && !p.LightVideo,"compatible preferences");
-            p.SleepSeconds=15;p.Animate=false;p.LowMemoryActive=true;p.LightVideo=true;
+            Check(p.Animate && p.SleepSeconds==60 && !p.CustomImage && !p.LowMemoryActive,"compatible preferences");
+            Check(typeof(Preferences).GetProperty("LightVideo")==null && p.KeepHistory,"retired flag ignored in legacy profile");
+            p.SleepSeconds=15;p.Animate=false;p.LowMemoryActive=true;
             p.Save(file);
             p=Preferences.Load(file);
-            Check(p.SleepSeconds==15 && !p.Animate && p.LowMemoryActive && p.LightVideo,"remember performance settings");
+            Check(p.SleepSeconds==15 && !p.Animate && p.LowMemoryActive,"remember performance settings");
         }
 
         [DllImport("winsqlite3.dll",CallingConvention=CallingConvention.Cdecl)] static extern int sqlite3_open16([MarshalAs(UnmanagedType.LPWStr)]string file,out IntPtr db);
@@ -171,7 +162,7 @@ namespace BrowseTIN
             Check(Community.Url("",0).Contains("Subject-Revolution98/BrowseTIN"),"default BrowseTIN repository");
             Check(Community.Url("https://github.com/Subject-Revolution98/BrowseTIN/releases/tag/v0.3.1",1).EndsWith("BrowseTIN/issues/new?template=bug.yml"),"release URL maps to repository");
             string draft=Community.IssueDraft("",true,"Topic & test","Step 1","Result");
-            Check(draft.Contains("title=Topic%20%26%20test") && draft.Contains("version=BrowseTIN%200.3.2beta2") && draft.Contains("steps=Step%201") && draft.Contains("result=Result"),"pre-filled bug form");
+            Check(draft.Contains("title=Topic%20%26%20test") && draft.Contains("version=BrowseTIN%200.3.2beta2-r7") && draft.Contains("steps=Step%201") && draft.Contains("result=Result"),"pre-filled bug form");
             Check(Community.IssueDraft("",false,"","a","b")==null,"require draft subject");
             Check(ThemeColors.Normalize("#ab00cd","#000000")=="#AB00CD" && ThemeColors.Normalize("red","#000000")=="#000000","validate saved theme colors");
             Check(ThemeColors.Hex(ThemeColors.Parse("#AA2277","#000000"))=="#AA2277","theme color roundtrip");
@@ -185,6 +176,23 @@ namespace BrowseTIN
             var links=Transfer.Read(paths,false).Links;
             Check(links.Count==5 && links.First().Name=="A & B" && links.Last().Name=="five.org","merge and deduplicate formats");
             Check(links[1].Name=="Two" && links[2].Name=="Three" && links[3].Name=="Four, four","JSON, CSV");
+            string nested=Path.Combine(dir,"nested.html");
+            File.WriteAllText(nested,"<DL><DT><H3>News &amp; sports</H3><DL><DT><H3>Local</H3><DL><DT><A HREF=\"https://example.org/a?x=1&amp;y=2\">A &lt; B</A></DL></DL><DT><A HREF=https://other.org/>Root</A></DL>");
+            var tree=Transfer.Read(new[]{nested},false).Links;
+            Check(tree.Count==2 && tree[0].FolderLabel=="News & sports / Local" && tree[0].Name=="A < B" && tree[1].Folders.Length==0,"HTML folder hierarchy and attributes");
+            string exported=Path.Combine(dir,"export.html");
+            File.WriteAllText(exported,Transfer.ExportBookmarks(tree));
+            var roundtrip=Transfer.Read(new[]{exported},false).Links;
+            Check(roundtrip.Count==2 && roundtrip.Any(l=>l.Name=="A < B" && l.FolderLabel=="News & sports / Local" && l.Url.Contains("x=1&y=2")),"bookmark HTML export roundtrip");
+            File.WriteAllText(nested,"{\"roots\":{\"bookmark_bar\":{\"name\":\"Bar\",\"children\":[{\"name\":\"Work\",\"children\":[{\"name\":\"Example\",\"url\":\"https://example.org/\"}]}]}}}");
+            Check(Transfer.Read(new[]{nested},false).Links.Single().FolderLabel=="Bar / Work","Chromium nested bookmark folders");
+            var privateSettings=Browser.PrivateSettings(new Preferences{Repo="private",Nick="Owner",ProxyEndpoint="socks5://127.0.0.1:9050"});
+            Check(privateSettings.StrictTracking && privateSettings.BlockSensitivePermissions && !privateSettings.KeepHistory &&
+                privateSettings.HttpsOnly && privateSettings.ProxyEndpoint=="socks5://127.0.0.1:9050" && privateSettings.Nick=="" && privateSettings.Repo=="","private preferences isolate data and preserve proxy");
+            Check(NetworkPrivacy.Upgrade("http://example.org/a")=="https://example.org/a","HTTPS-only upgrades remote address");
+            Check(NetworkPrivacy.Upgrade("http://localhost:5000/")=="http://localhost:5000/" &&
+                !NetworkPrivacy.InsecureRemote("http://127.0.0.1:8080/"),"HTTPS-only allows loopback");
+            Check(NetworkPrivacy.InsecureRemote("http://example.org/") && !NetworkPrivacy.InsecureRemote("https://example.org/"),"HTTPS-only navigation guard");
             string pref=Path.Combine(dir,"Preferences");
             File.WriteAllText(pref,"{\"intl\":{\"app_locale\":\"uk-UA\"},\"homepage\":\"https://example.org/\",\"session\":{\"startup_urls\":[\"file:///bad\",\"https://example.test/\"]}}");
             var options=ImportOptions.Read(pref);
@@ -231,6 +239,56 @@ namespace BrowseTIN
             bool invalidManifest=false;
             try { ExtensionManifest.Read(profileFolder); } catch(InvalidDataException) { invalidManifest=true; }
             Check(invalidManifest,"unsupported manifest version rejected");
+            string extSource=Path.Combine(dir,"extension-source");
+            Directory.CreateDirectory(Path.Combine(extSource,"_locales","en"));
+            File.WriteAllText(Path.Combine(extSource,"manifest.json"),"{\"name\":\"__MSG_name__\",\"default_locale\":\"en\",\"version\":\"1.0\",\"manifest_version\":3,\"content_scripts\":[{\"matches\":[\"https://example.org/*\"]}]}");
+            File.WriteAllText(Path.Combine(extSource,"_locales","en","messages.json"),"{\"name\":{\"message\":\"Localized extension\"}}");
+            var local=ExtensionManifest.Read(extSource);
+            Check(local.Name=="Localized extension" && local.Permissions.Contains("https://example.org/*"),"localized manifest and content script permission preview");
+            string snapshot=ExtensionStore.Snapshot(extSource,dir);
+            Check(snapshot!=extSource && File.Exists(Path.Combine(snapshot,"manifest.json")),"managed extension copied");
+            Directory.CreateDirectory(Path.Combine(extSource,"_metadata"));
+            File.WriteAllText(Path.Combine(extSource,"_metadata","verified_contents.json"),"{}");
+            Check(snapshot==ExtensionStore.Snapshot(extSource,dir) && !Directory.Exists(Path.Combine(snapshot,"_metadata")),"identical extension reused, Chrome metadata excluded");
+            string zipPath=Path.Combine(dir,"extension.zip");
+            using(var stream=File.Create(zipPath))
+            using(var zip=new System.IO.Compression.ZipArchive(stream,System.IO.Compression.ZipArchiveMode.Create))
+            using(var writer=new StreamWriter(zip.CreateEntry("extension/manifest.json").Open()))
+                writer.Write("{\"name\":\"ZIP fixture\",\"version\":\"1.0\",\"manifest_version\":3}");
+            string stageDir;
+            using(var archive=ExtensionArchive.Open(zipPath,dir))
+            {
+                stageDir=Path.GetDirectoryName(archive.Folder);
+                Check(ExtensionManifest.Read(archive.Folder).Name=="ZIP fixture","nested unpacked extension ZIP");
+            }
+            Check(!Directory.Exists(stageDir),"ZIP staging cleaned");
+            using(var stream=File.Create(zipPath))
+            using(var zip=new System.IO.Compression.ZipArchive(stream,System.IO.Compression.ZipArchiveMode.Create))
+            using(var writer=new StreamWriter(zip.CreateEntry("../escape.txt").Open())) writer.Write("invalid");
+            bool escapeRejected=false;
+            try { using(var archive=ExtensionArchive.Open(zipPath,dir)) { } } catch(InvalidDataException) { escapeRejected=true; }
+            Check(escapeRejected && !File.Exists(Path.Combine(dir,"escape.txt")),"ZIP path traversal rejected");
+            File.WriteAllText(Path.Combine(extSource,"sample.txt"),"changed");
+            string updated=ExtensionStore.Snapshot(extSource,dir);
+            Check(snapshot!=updated && !File.Exists(Path.Combine(snapshot,"sample.txt")),"source update does not alter snapshot");
+            Check(Program.ProfileDirectory(dir,true)!=Program.ProfileDirectory(dir,false),"separate preview profile");
+            string sessionFile=Path.Combine(dir,"session-state.json");
+            var session=new Preferences {RestoreSession=true,SessionTabs=new List<Link>{
+                new Link("One","https://one.example/"),new Link("Invalid","file:///test"),new Link("Two","https://two.example/")}};
+            session.Save(sessionFile);
+            var restored=Preferences.Load(sessionFile);
+            Check(restored.RestoreSession && restored.SessionTabs.Count==2 && restored.SessionTabs[0].Name=="One","encrypted session restores only valid URLs");
+            session.RestoreSession=false; session.Save(sessionFile);
+            Check(Preferences.Load(sessionFile).SessionTabs.Count==0,"opt-out ignores previously saved session");
+            var idle=new Tab {Url="https://example.org/"};
+            Check(Browser.CanUnload(idle,null),"background tab unload allowed");
+            Check(!Browser.CanUnload(idle,idle),"active tab never unloaded");
+            idle.Playing=true;
+            Check(!Browser.CanUnload(idle,null),"playing tab never unloaded");
+            idle.Playing=false; idle.Transfers=1;
+            Check(!Browser.CanUnload(idle,null),"downloading tab never unloaded");
+            idle.Transfers=0; idle.Busy=true;
+            Check(!Browser.CanUnload(idle,null),"navigating tab never unloaded");
             using(var reader=new StreamReader(typeof(L).Assembly.GetManifestResourceStream("Languages.txt")))
             {
                 string line;
@@ -260,12 +318,13 @@ namespace BrowseTIN
             Application.SetCompatibleTextRenderingDefault(false);
             Application.SetUnhandledExceptionMode(UnhandledExceptionMode.ThrowException);
             string dir=Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"test-"+Guid.NewGuid().ToString("N"));
+            bool privateEngine=args.Length==1 && args[0]=="--private-engine";
             bool engine = args.Length==1 && args[0]=="--engine";
             try
             {
                 TestModel(dir);
                 TestUpgrade(dir);
-                using(var browser = new Browser(dir,true))
+                using(var browser = new Browser(privateEngine?Path.Combine(dir,"private-test"):dir,true,privateEngine))
                 {
                     browser.StartPosition=FormStartPosition.Manual;
                     browser.WindowState=FormWindowState.Normal;
@@ -275,9 +334,13 @@ namespace BrowseTIN
                         try
                         {
                             await Task.Yield();
+                            if(privateEngine) { Console.WriteLine(await browser.CheckPrivateEngine()); return; }
                             browser.CheckLayout(watch);
                             await browser.CheckInteractions();
+                            browser.CheckWidgetUI();
+                            browser.CheckHomePins();
                             await browser.CheckStudio();
+                            browser.CheckLazySession();
                             if (engine) Console.WriteLine(await browser.CheckEngine());
                         }
                         catch (Exception e) { Console.Error.WriteLine(e); Environment.ExitCode=1; }
@@ -291,7 +354,7 @@ namespace BrowseTIN
             catch (Exception e) { Console.Error.WriteLine(e); return 1; }
             finally
             {
-                if (!engine && Directory.Exists(dir)) Directory.Delete(dir,true);
+                if (!engine && !privateEngine && Directory.Exists(dir)) Directory.Delete(dir,true);
             }
         }
     }
@@ -322,6 +385,8 @@ namespace BrowseTIN
             while(tabs.Count>1) Shortcut(Keys.Control | Keys.W)();
             Checks.Check(tabs.Count==1 && active==tabs[0],"close tabs");
             StopMotion();
+            // Check the original full artwork mode as well as the pinned row below.
+            pinsFolded=true;
             foreach(var s in new [] { new Size(1280,830), new Size(680,530), new Size(1920,1080) })
             {
                 Size=new Size(Px(s.Width),Px(s.Height));
@@ -337,6 +402,39 @@ namespace BrowseTIN
                 EnsureBanner();
                 Checks.Check(cached!=null && Object.ReferenceEquals(cached,banner),"reuse artwork "+s);
             }
+            pinsFolded=false;
+            foreach(var size in new[]{new Size(680,530),new Size(800,650),new Size(1024,768),new Size(1280,830),new Size(1920,1080)})
+            {
+                Size=new Size(Px(size.Width),Px(size.Height));LayoutPage();
+                CaptureWindow(this,"Pinned"+size.Width);
+                Checks.Check(searchTop>=Header && quickTop+(SmallLinks?38:83)<PinTop && pinCards.Count>0,"pinned layout "+size.Width);
+                foreach(var card in pinCards)
+                    Checks.Check(card.Top>=Px(PinTop)-1 && card.Bottom<Px(H-52) &&
+                        card.Controls.Cast<Control>().All(c=>card.ClientRectangle.Contains(c.Bounds)),"home pin "+card.Id);
+            }
+            float savedScale=scale;
+            var min=MinimumSize;
+            var oldAddress=address.Font;
+            var oldSearch=search.Font;
+            try
+            {
+                scale=1.25f;
+                MinimumSize=new Size(Px(680),Px(530));
+                Size=MinimumSize;
+                address.Font=new Font("Segoe UI",14*scale,GraphicsUnit.Pixel);
+                search.Font=new Font("Segoe UI",16*scale,GraphicsUnit.Pixel);
+                LayoutPage();
+                CaptureWindow(this,"compact125");
+                Checks.Check(W>=679 && H>=529 && quickTop+38<PinTop && searchTop>=Header && search.Bounds.Bottom<Px(quickTop) && pinCards.All(c=>c.Bounds.Bottom<Px(H-52)),"125 percent geometry");
+            }
+            finally
+            {
+                scale=savedScale;
+                MinimumSize=min;
+                address.Font=oldAddress;
+                search.Font=oldSearch;
+            }
+            pinsFolded=true;
             // Repeated layout at minimum width and when the logo is switched off.
             Size=new Size(Px(680),Px(530));
             bool originalArtwork=prefs.ShowArtwork;
@@ -348,8 +446,208 @@ namespace BrowseTIN
             LayoutPage();
             Checks.Check(!prefs.ShowArtwork || logoHeight*2.14f<=artworkLimit+1,
                 "compact artwork clear of widgets");
+            pinsFolded=false;LayoutPage();
         }
 
+        void CaptureWindow(Form f,string name)
+        {
+            f.Refresh();
+            using(var bitmap=new Bitmap(f.Width,f.Height))
+            {
+                f.DrawToBitmap(bitmap,new Rectangle(Point.Empty,f.Size));
+                bitmap.Save(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,name+".png"));
+            }
+        }
+        internal void CheckHomePins()
+        {
+            var saved=prefs.HomeWidgets.ToList();
+            var source=pinCards[0];
+            var target=pinCards[2];
+            var binding=System.Reflection.BindingFlags.Instance|System.Reflection.BindingFlags.NonPublic;
+            Action<string,int> mouse=(name,x)=>typeof(Control).GetMethod(name,binding).Invoke(source,
+                new object[]{new MouseEventArgs(MouseButtons.Left,1,x,Px(26),0)});
+            int endX=target.Left-source.Left+Px(80);
+            mouse("OnMouseDown",Px(80));mouse("OnMouseMove",endX);
+            Checks.Check(heldPin==source && dropPin==target && movingPin,"drag highlights target");
+            FinishPin(false);
+            Checks.Check(prefs.HomeWidgets.SequenceEqual(saved),"cancel pin move");
+            mouse("OnMouseDown",Px(80));mouse("OnMouseMove",endX);mouse("OnMouseUp",endX);
+            Flush();
+            var reordered=Preferences.Load(file).HomeWidgets;
+            Checks.Check(pinCards[2]==source && !source.IsDisposed,"drag preserves card controls");
+            Checks.Check(reordered.SequenceEqual(new[]{"todo","progress","calendar"}),"drag order persists");
+            Checks.Check(MergePins(reordered,new[]{"calendar","todo","calculator","calculator"}).SequenceEqual(new[]{"todo","calendar","calculator"}),"preserve order in picker");
+            prefs.LockWidgets=true;MovePin("calendar",0);
+            Checks.Check(pinCards[2]==source && !source.IsDisposed,"drag preserves card controls");
+            Checks.Check(reordered.SequenceEqual(prefs.HomeWidgets),"lock prevents movement");
+            prefs.LockWidgets=false;
+            TogglePin(6);Checks.Check(prefs.HomeWidgets.Last()=="calculator" && pinCards.Any(c=>c.Id==6),"add pin and reveal its page");
+            MovePin("calculator",0);Checks.Check(pinOffset==0 && pinCards[0].Id==6,"move pin across pages");
+            TogglePin(6);
+            MovePin("calendar",0);
+            prefs.WidgetColumns=2;LayoutPins();
+            Checks.Check(pinCards.Count==2,"limited pin row");
+            prefs.WidgetColumns=0;LayoutPins();
+            var tasks=pinCards.Single(c=>c.Id==7);
+            Descendants(tasks).OfType<Input>().Single().Text="BrowseTIN";
+            Descendants(tasks).OfType<Tile>().Single(t=>t.Text=="+").PerformClick();
+            Checks.Check(prefs.DashboardTasks=="BrowseTIN","add home task");
+            Descendants(tasks).OfType<CheckBox>().Single().Checked=true;
+            Checks.Check(prefs.DashboardTasks=="✓ BrowseTIN","check task on home");
+            Descendants(tasks).OfType<Tile>().Single(t=>t.Text=="×").PerformClick();
+            Checks.Check(prefs.DashboardTasks=="","remove task on home");
+            var flags=Enumerable.Range(0,4).Select(WidgetEnabled).ToArray();
+            Exception error=null;
+            CaptureWindow(this,"BeforePin");
+            var open=At(new Point(Px(cx-66),Px(H-34)));
+            Checks.Check(open!=null && open.Tip==L.T("Виджеты на главной"),"home picker action");
+            BeginInvoke(new Action(delegate{
+                var picker=Application.OpenForms.Cast<Form>().Last();
+                try
+                {
+                    Descendants(picker).OfType<Tile>().Single(t=>t.Text==L.T("Все виджеты")).PerformClick();
+                    Descendants(picker).OfType<Tile>().Single(t=>t.Text==L.T("Сохранить")).PerformClick();
+                }
+                catch(Exception ex){error=ex;picker.Close();}
+            }));
+            open.Click(); if(error!=null)throw error;
+            Flush();
+            Checks.Check(Preferences.Load(file).HomeWidgets.Count==20 && prefs.ShowFocus && prefs.Greet && prefs.ShowClock && prefs.ShowNotes,"all twenty saved on home");
+            pinOffset=0;LayoutPins();
+            var ids=new System.Collections.Generic.HashSet<int>();
+            for(int i=0;i<(20+pinColumns-1)/pinColumns;i++){
+                foreach(var card in pinCards){
+                    ids.Add(card.Id);
+                    Checks.Check(card.Controls.Cast<Control>().All(ctrl=>card.ClientRectangle.Contains(ctrl.Bounds)),"home card fits "+card.Id);
+                }
+                ChangePins(1);
+            }
+            Checks.Check(ids.Count==20 && engine==null,"page through home widgets without WebView2");
+            var savedGrid=GridState();
+            var originalSize=Size;
+            prefs.WidgetRows=2;prefs.WidgetColumns=3;
+            Size=new Size(Px(1280),Px(980));
+            pinOffset=0;LayoutPage();
+            var initial=GridState();
+            ToggleWidth("notes");
+            Checks.Check(pinRows==2 && pinStarts.Count>1 && pinCards.Single(c=>c.Id==2).Width>Px(560),"two-row grid with a wide card");
+            CaptureWindow(this,"HomeGrid");
+            Checks.Check(pinCards.All(a=>pinCards.All(b=>a==b || !a.Bounds.IntersectsWith(b.Bounds))),"grid spaces");
+            UndoGrid();
+            Checks.Check(GridState()==initial,"restore after resize");
+            Checks.Check(!RestoreGrid("bogus|notes|1|2|0|0",false) && initial==GridState(),"reject corrupt layout");
+            prefs.WideCards=new System.Collections.Generic.List<string>{"clock","calendar","todo","words","progress"};
+            prefs.WidgetRows=3;
+            pinOffset=0;LayoutPage();
+            prefs.DeskOne=GridState();Changed();Flush();
+            var rowSettings=Preferences.Load(file);
+            Checks.Check(rowSettings.DeskOne==GridState() && rowSettings.WidgetRows==3 && rowSettings.WideCards.SequenceEqual(prefs.WideCards),"persist custom grid");
+            ids.Clear();
+            var firstCard=pinCards[0];
+            for(int p=0;p<pinStarts.Count;p++)
+            {
+                Checks.Check(pinPage==p && pinCards.All(a=>a.Left>=0 && a.Right<=ClientSize.Width && a.Top>=Px(PinTop)-1 &&
+                    a.Bottom<Px(H-52) && pinCards.All(b=>a==b || !a.Bounds.IntersectsWith(b.Bounds))),"mixed-width page "+p);
+                foreach(var tile in pinCards)Checks.Check(ids.Add(tile.Id),"unique card "+tile.Id);
+                ChangePins(1);
+            }
+            Checks.Check(ids.Count==20 && pinCards[0]==firstCard && !firstCard.IsDisposed,"wrap and reuse hidden cards");
+            prefs.WidgetColumns=1;
+            Size=new Size(Px(680),Px(530));LayoutPage();
+            Checks.Check(pinRows==1 && pinCards.Count==1 && pinStarts.Count==20,"collapse wide cards");
+            Size=originalSize;
+            Checks.Check(RestoreGrid(savedGrid,false) && engine==null,"grid restores without engine");
+            prefs.DeskOne=null;gridUndo.Clear();
+            var personal=new Preferences {Wallpaper=3,WallpaperId=Guid.NewGuid()};
+            Checks.Check(PrivateSettings(personal).Wallpaper!=3 && PrivateSettings(personal).WallpaperId==Guid.Empty,"private wallpaper isolation");
+            var samplePath=Path.Combine(root,"sample-wallpaper.png");
+            using(var png=new Bitmap(2048,1024))
+            {
+                using(var brush=Graphics.FromImage(png)){brush.Clear(Color.Tomato);}
+                png.Save(samplePath,System.Drawing.Imaging.ImageFormat.Png);
+            }
+            using(var copy=LoadBackground(samplePath,false))
+            {
+                Checks.Check(copy.Width==1920 && copy.Height==960 && copy.GetPixel(100,100).R>224,"local wallpaper scales with aspect ratio");
+                copy.Save(WallpaperFile(personal.WallpaperId),System.Drawing.Imaging.ImageFormat.Jpeg);
+            }
+            int previousWallpaper=prefs.Wallpaper;
+            prefs.WallpaperId=personal.WallpaperId;prefs.Wallpaper=3;
+            using(var loadedWall=ReadWallpaper())
+                Checks.Check(loadedWall.Width==1920 && loadedWall.Height==960,"read private copy of local wallpaper");
+            prefs.WallpaperId=Guid.Empty;prefs.Wallpaper=previousWallpaper;
+            bool hadMotion=systemMotion,hadSky=skyActive,hadAnimations=prefs.Animate;
+            prefs.LiveSky=true;systemMotion=skyActive=prefs.Animate=true;
+            Checks.Check(ShowSky,"active sky");
+            skyActive=false;Checks.Check(!ShowSky,"inactive sky");
+            skyActive=true;prefs.Animate=false;Checks.Check(!ShowSky,"respect reduced motion");
+            prefs.LiveSky=false;systemMotion=hadMotion;skyActive=hadSky;prefs.Animate=hadAnimations;
+            prefs.HomeWidgets=saved;
+            for(int i=0;i<4;i++) WidgetEnabled(i,flags[i]);
+            pinOffset=0;LayoutPage();Changed();Flush();
+            var reused=pinCards.ToArray();
+            NewTab(null);
+            Checks.Check(pinCards.SequenceEqual(reused) && !mediaClock.Enabled,"reuse home controls and keep media timer off");
+            CloseTab(active);
+            FoldPins();
+            Checks.Check(!pinClock.Enabled && pinCards.All(c=>!c.Visible),"fold stops widget updates");
+            FoldPins();
+        }
+        internal void CheckWidgetUI()
+        {
+            var original=Enumerable.Range(0,20).Select(WidgetEnabled).ToArray();
+            Exception error=null;
+            BeginInvoke(new Action(delegate {
+                var panel=Application.OpenForms.Cast<Form>().Last();
+                try
+                {
+                    CaptureWindow(panel,"Board");
+                    BeginInvoke(new Action(delegate {
+                        var picker=Application.OpenForms.Cast<Form>().Last();
+                        try
+                        {
+                            CaptureWindow(picker,"Picker");
+                            var choices=Descendants(picker).OfType<WidgetChoice>().ToArray();
+                            Checks.Check(choices.Length==20,"20 widget choices");
+                            var query=Descendants(picker).OfType<Input>().Single();
+                            query.Text=L.T("Календарь");
+                            Checks.Check(choices.Count(c=>c.Visible)==1,"filter by name");
+                            query.Clear();
+                            Descendants(picker).OfType<Tile>().Single(t=>t.Text==L.T("Все виджеты")).PerformClick();
+                            Descendants(picker).OfType<Tile>().Single(t=>t.Text==L.T("Сохранить")).PerformClick();
+                        }
+                        catch(Exception e){error=e;picker.Close();}
+                    }));
+                    Descendants(panel).OfType<Tile>().Single(t=>t.Text==L.T("Выбрать виджеты")).PerformClick();
+                    if(error!=null) return;
+                    var cards=Descendants(panel).OfType<WidgetCard>().ToArray();
+                    Checks.Check(cards.Length==20,"20 dashboard cards");
+                    foreach(var card in cards)
+                    {
+                        Checks.Check(card.Controls.Cast<Control>().All(x=>card.ClientRectangle.Contains(x.Bounds)),"card fits "+card.Id);
+                        foreach(var row in card.Controls.OfType<FlowLayoutPanel>())
+                            Checks.Check(row.Controls.Cast<Control>().All(x=>row.ClientRectangle.Contains(x.Bounds)),"row fits "+card.Id);
+                    }
+                    var numbers=cards[6].Controls.OfType<FlowLayoutPanel>().Single().Controls.OfType<TextBox>().ToArray();
+                    numbers[0].Text="12";numbers[1].Text="7";
+                    Checks.Check(cards[6].Controls.OfType<Label>().Single().Text=="= 19","calculator display");
+                    var text=cards[19].Controls.OfType<TextBox>().Single();
+                    text.Text="a b c";
+                    Checks.Check(cards[19].Controls.OfType<Label>().Single().Text.StartsWith("3 "),"live word count");
+                    var pane=(FlowLayoutPanel)cards[0].Parent;
+                    foreach(int i in new[]{6,12,19}) {pane.ScrollControlIntoView(cards[i]);CaptureWindow(panel,"Board"+i);}
+                    panel.ClientSize=new Size(Px(540),Px(580));
+                    pane.ScrollControlIntoView(cards[0]);
+                    Checks.Check(cards.All(c=>c.Width<=pane.ClientSize.Width),"compact dashboard");
+                    Checks.Check(engine==null,"native widgets do not start engine");
+                }
+                catch(Exception e){error=e;}
+                finally {panel.Close();}
+            }));
+            OpenWidgets();
+            for(int i=0;i<20;i++)WidgetEnabled(i,original[i]);
+            if(error!=null)throw error;
+        }
         internal async Task CheckInteractions()
         {
             Size=new Size(Px(1280),Px(830));
@@ -403,9 +701,12 @@ namespace BrowseTIN
             systemMotion=true;
             Ignite();
             Checks.Check(motion.Enabled,"start effect");
+            StartLaunch();
+            Checks.Check(launchAt>=0 && motion.Enabled,"launch animation starts");
             StartGreeting();
             Checks.Check(greetingAt>=0 && GreetingPhase()<1,"greeting starts on Home");
             await Task.Delay(1600);
+            Checks.Check(launchAt<0 && LaunchPhase()==1,"launch stops");
             Checks.Check(greetingAt<0 && GreetingPhase()==1,"greeting settles");
             Checks.Check(!motion.Enabled && !sleeper.Enabled,"no idle animation loop");
             int paints=0;
@@ -418,7 +719,7 @@ namespace BrowseTIN
             prefs.Animate=false;
             Ignite();
             StartGreeting();
-            Checks.Check(!motion.Enabled,"reduced motion");
+            StartLaunch();Checks.Check(!motion.Enabled && launchAt<0,"reduced motion");
             prefs.Animate=true;
             systemMotion=false;
             Checks.Check(!MotionAllowed,"default respects reduced motion");
@@ -427,6 +728,10 @@ namespace BrowseTIN
             SetMotion(false);
             Checks.Check(!Animated && !prefs.AllowMotionOverride,"remove motion override");
             prefs.Animate=true;
+            systemMotion=true;
+            prefs.LaunchMotion=false;StartLaunch();
+            Checks.Check(launchAt<0 && !motion.Enabled,"launch opt out");
+            prefs.LaunchMotion=true;
             systemMotion=savedMotion;
             var builtIn=typeof(Browser).Assembly.GetManifestResourceStream("night.jpg");
             using (builtIn)
@@ -530,6 +835,17 @@ namespace BrowseTIN
                     Checks.Check(Descendants(studio).OfType<Tile>().Any(),"page "+section);
                     if (section==Section.About)
                         Checks.Check(loaderReady && engine==null,"runtime version query configures loader without starting engine");
+                    if(section==Section.Appearance)
+                    {
+                        var swatches=Descendants(studio).OfType<ThemeButton>().ToArray();
+                        Checks.Check(swatches.Length==3,"three themes");
+                        foreach(var swatch in swatches){
+                            swatch.PerformClick();
+                            CaptureWindow(this,"Scene"+swatch.Kind);
+                            Checks.Check(prefs.Wallpaper==swatch.Kind && swatches.Count(x=>x.Selected)==1,"apply theme "+swatch.Kind);
+                        }
+                        swatches[1].PerformClick();
+                    }
                     if (section==Section.Notes)
                     {
                         Descendants(studio).OfType<Tile>().Single(c=>c.Text.Contains("Новая заметка")).PerformClick();
@@ -553,7 +869,7 @@ namespace BrowseTIN
                         Checks.Check(loaded.FocusMinutes==17 && loaded.FocusRemainder==32,"persist custom time");
                         SetDuration(1500);
                     }
-                    if (section==Section.Home || section==Section.Feedback || section==Section.Welcome || section==Section.General || section==Section.Notes || section==Section.About || section==Section.Import)
+                    if (section==Section.Appearance || section==Section.Home || section==Section.Feedback || section==Section.Welcome || section==Section.General || section==Section.Notes || section==Section.About || section==Section.Import)
                     {
                         using(var picture=new Bitmap(studio.Width,studio.Height))
                         {
@@ -565,7 +881,7 @@ namespace BrowseTIN
                 foreach(var code in L.Codes)
                 {
                     L.Use(code);
-                    foreach(Section choice in new[]{Section.Welcome,Section.Home,Section.Speed,Section.Privacy,Section.General})
+                    foreach(Section choice in new[]{Section.Welcome,Section.Appearance,Section.Home,Section.Speed,Section.Privacy,Section.General})
                     {
                         studio.ShowPage(choice);
                         foreach(var selector in Descendants(studio).OfType<Tile>().Where(t=>t.Picker))
@@ -648,7 +964,7 @@ namespace BrowseTIN
         async Task<string> TestThumbnail(CoreWebView2 web,string suffix)
         {
             await web.ExecuteScriptAsync("window.thumbResult='pending';var im=new Image();im.onload=()=>window.thumbResult='loaded';"+
-                "im.onerror=()=>window.thumbResult='skipped';im.src='https://i.ytimg.com/vi/test/"+suffix+".svg';document.body.appendChild(im);");
+                "im.onerror=()=>window.thumbResult='skipped';im.src='https://i.ytimg.com/"+suffix+".svg';document.body.appendChild(im);");
             var until=DateTime.UtcNow.AddSeconds(8);
             string result;
             do {
@@ -659,8 +975,124 @@ namespace BrowseTIN
             return result;
         }
 
+        internal void CheckLazySession()
+        {
+            int before=tabs.Count;
+            var oldEngine=engine;
+            prefs.RestoreSession=true;
+            prefs.SessionTabs=new List<Link>{new Link("Saved","https://saved.example/"),new Link("Second","https://second.example/")};
+            RestoreSessionTabs();
+            var added=tabs.Skip(before).ToArray();
+            Checks.Check(added.Length==2 && added.All(t=>t.Unloaded && t.Controller==null) && engine==oldEngine,"session restore allocates no engine or page");
+            foreach(var tab in added) CloseTab(tab);
+            ToggleRestoreSession(false);
+            Checks.Check(prefs.SessionTabs.Count==0,"turn off session storage");
+        }
+
+        internal async Task<string> CheckPrivateEngine()
+        {
+            Checks.Check(privateSession && prefs.HttpsOnly && !prefs.KeepHistory,"private UI starts without history");
+            Navigate("http://browse-tin.invalid/");
+            var end=DateTime.UtcNow.AddSeconds(30);
+            while((active.Controller==null || active.Busy) && active.Error=="" && DateTime.UtcNow<end) await Task.Delay(10);
+            Checks.Check(active.Web!=null && active.Web.Profile.IsInPrivateModeEnabled,"actual WebView2 InPrivate profile "+active.Error);
+            Checks.Check(active.Title=="Local test" && active.Url.StartsWith("https://") && prefs.History.Count==0,"HTTPS upgrade and private history");
+            var before=active.Url;
+            await active.Web.ExecuteScriptAsync("location.href='http://browse-tin.invalid/blocked';");
+            await Task.Delay(500);
+            Checks.Check(active.Web.Source==before && !active.Busy,"blocked insecure private navigation");
+            prefs.Notes.Add(new Note{Body="private"});
+            Changed(); Flush();
+            Checks.Check(!File.Exists(file),"private preferences not written to disk");
+            return "Private WebView2 profile: OK; HTTPS upgrade and blocked HTTP: OK; no BrowseTIN history or preferences saved.";
+        }
+
+        async Task CheckPlayer()
+        {
+            var site=active; var web=site.Web;
+            // A local silent PCM stream exercises the actual HTMLMediaElement.
+            // No remote requests, changes to system audio, or public playback.
+            await web.ExecuteScriptAsync(@"(()=>{
+                const n=240000,b=new ArrayBuffer(n+44),v=new DataView(b);
+                function tag(k,s){for(let i=0;i<s.length;i++)v.setUint8(k+i,s.charCodeAt(i))}
+                tag(0,'RIFF');v.setUint32(4,n+36,true);tag(8,'WAVEfmt ');v.setUint32(16,16,true);
+                v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,8000,true);
+                v.setUint32(28,8000,true);v.setUint16(32,1,true);v.setUint16(34,8,true);
+                tag(36,'data');v.setUint32(40,n,true);new Uint8Array(b,44).fill(128);
+                const a=document.createElement('audio');a.muted=true;a.id='fixture';a.controls=true;
+                document.body.appendChild(a);a.src=URL.createObjectURL(new Blob([b],{type:'audio/wav'}));a.play();
+            })()");
+            for(int i=0;i<100 && await web.ExecuteScriptAsync("document.querySelector(\"audio\").readyState>1&&!document.querySelector(\"audio\").paused")!="true";i++)await Task.Delay(25);
+            Checks.Check(await MediaAction(site,PlayerAction.Read) && site.HasElement && !site.Paused && site.MediaDuration>29,"media detected via tab command");
+            site.Title="BrowseTIN   ·   Local video - YouTube";
+            Size=new Size(Px(1280),Px(830));
+            NewTab(null);
+            Checks.Check(Player==site && active.Home && mediaClock.Enabled,"background player remains in title bar");
+            StopMotion();CaptureWindow(this,"Media");
+            var pause=At(new Point(Px(W-191-111),Px(21)));
+            Checks.Check(pause!=null && pause.Tip==L.T("Пауза"),"player hit target");
+            pause.Click();
+            for(int i=0;i<60 && !site.Paused;i++)await Task.Delay(20);
+            string pausedResult=await web.ExecuteScriptAsync("document.querySelector('audio').paused");
+            Console.WriteLine("Pause UI {0} site {1} clock {2} pending {3} suspended {4} order {5}",site.Paused,pausedResult,mediaClock.Enabled,site.MediaPending,site.Sleeping,site.MediaOrder);
+            Checks.Check(site.Paused && !mediaClock.Enabled && pausedResult=="true","pause background media");
+            Checks.Check(await MediaAction(site,PlayerAction.Forward) && site.MediaPosition>=10,"seek forward");
+            Checks.Check(await MediaAction(site,PlayerAction.Back) && site.MediaPosition<8,"seek backward");
+            prefs.SeekInterval=15;
+            Checks.Check(await MediaAction(site,PlayerAction.Forward) && site.MediaPosition>=15 && site.MediaPosition<21,"configured step");
+            Checks.Check(await MediaAction(site,PlayerAction.Volume,3800) && Math.Abs(site.ElementVolume-.38)<.002,"element volume");
+            Checks.Check(await MediaAction(site,PlayerAction.Seek,5000) && Math.Abs(site.MediaPosition-site.MediaDuration/2)<.4,"seek percentage");
+            Checks.Check(await MediaAction(site,PlayerAction.Volume,10500) && site.ElementVolume==1,"volume clamp");
+            var deckHit=At(new Point(Px(PlayerLeft+18),Px(21)));
+            Checks.Check(deckHit!=null && deckHit.Tip==L.T("Медиапанель во вкладках"),"deck control");
+            deckHit.Click();
+            for(int i=0;i<60 && site.MediaPending;i++)await Task.Delay(20);
+            var sliders=deck;
+            Checks.Check(sliders!=null && sliders.Visible && sliders.Menu.Visible && active.Home,"open HTML5 media controls");
+            using(var snap=new Bitmap(sliders.Width,sliders.Height))
+            {
+                sliders.DrawToBitmap(snap,sliders.ClientRectangle);
+                snap.Save(Path.Combine(AppDomain.CurrentDomain.BaseDirectory,"Deck.png"));
+            }
+            Action<int,int> setSlider=(x,y)=>{
+                var pt=new IntPtr((Px(y)<<16)|Px(x));
+                SendMessage(sliders.Handle,0x201,new IntPtr(1),pt);
+                SendMessage(sliders.Handle,0x202,IntPtr.Zero,pt);
+            };
+            setSlider(134,114);
+            for(int i=0;i<60 && site.MediaPending;i++)await Task.Delay(20);
+            Checks.Check(deck==sliders && sliders.Visible && Math.Abs(site.ElementVolume-.38)<.01,"deck volume via mouse");
+            setSlider(95,64);
+            for(int i=0;i<60 && site.MediaPending;i++)await Task.Delay(20);
+            Checks.Check(Math.Abs(site.MediaPosition-site.MediaDuration*.25)<.4,"deck seek via mouse");
+            sliders.Menu.Close();
+            Checks.Check(deck==null && active.Home,"deck cleanup");
+            prefs.SeekInterval=10;
+            ToggleMute(site);
+            for(int i=0;i<50 && !site.Muted;i++)await Task.Delay(20);
+            Checks.Check(site.Muted,"mute background tab");ToggleMute(site);
+            Checks.Check(await MediaAction(site,PlayerAction.Play) && !site.Paused,"resume background media");
+            Size=new Size(Px(680),Px(530));
+            CaptureWindow(this,"MediaCompact");
+            Checks.Check(At(new Point(Px(PlayerLeft+40),Px(21))).Tip==site.Title,"compact media title");
+            var close=At(new Point(Px(W-191-18),Px(21)));
+            close.Click();
+            Checks.Check(Player==null && !mediaClock.Enabled,"close player stops timer");
+            await web.ExecuteScriptAsync("document.querySelector('audio').pause();document.querySelector('audio').remove()");
+            CloseTab(active);
+            Checks.Check(active==site,"return to media tab");
+            Checks.Check(!await MediaAction(site,PlayerAction.Read) && Player==null,"no player after media removal");
+        }
+
         internal async Task<string> CheckEngine()
         {
+            Navigate("https://browse-tin.invalid/cancel");
+            if(active.Busy && active.Controller==null)
+            {
+                int prior=active.InitEpoch;
+                StopLoading();
+                Checks.Check(!active.Busy && active.Controller==null && active.InitEpoch>prior,"cancel controller initialization");
+            }
             var timer=Stopwatch.StartNew();
             Navigate("https://browse-tin.invalid/");
             var end=DateTime.UtcNow.AddSeconds(32);
@@ -693,6 +1125,13 @@ namespace BrowseTIN
             if (!first.MemoryTargetUnavailable)
                 Checks.Check(first.MemoryTargetLow==false,"foreground restores normal target");
             NewTab(null);
+            string oldUrl=first.Url;
+            Checks.Check(UnloadTabCore(first) && first.Controller==null && first.Unloaded && first.Url==oldUrl,"real controller released while retaining tab");
+            ActivateTab(first);
+            var wakeLimit=DateTime.UtcNow.AddSeconds(20);
+            while((first.Controller==null || first.Busy) && DateTime.UtcNow<wakeLimit) await Task.Delay(10);
+            Checks.Check(first.Web!=null && !first.Busy && !first.Unloaded && first.Url==oldUrl,"unloaded tab restores by navigation");
+            NewTab(null);
             reserve=CreateSurface();
             var ready=await reserve;
             Checks.Check(!ready.IsVisible,"hidden reserve");
@@ -703,7 +1142,10 @@ namespace BrowseTIN
                 "{\"manifest_version\":3,\"name\":\"BrowseTIN local fixture\",\"version\":\"1.0\","+
                 "\"content_scripts\":[{\"matches\":[\"https://browse-tin.invalid/*\"],\"css\":[\"sample.css\"],\"run_at\":\"document_start\"}]}");
             File.WriteAllText(Path.Combine(folder,"sample.css"),"h1{color:rgb(17, 23, 37)!important}");
-            var ext=await profile.AddBrowserExtensionAsync(folder);
+            string localCopy=ExtensionStore.Snapshot(folder,root);
+            var ext=await profile.AddBrowserExtensionAsync(localCopy);
+            File.WriteAllText(Path.Combine(folder,"sample.css"),"h1{color:red!important}");
+            Checks.Check(File.ReadAllText(Path.Combine(localCopy,"sample.css")).Contains("17, 23, 37"),"installed copy unchanged after source update");
             Checks.Check((await profile.GetBrowserExtensionsAsync()).Any(item=>item.Id==ext.Id),"extension list");
             timer.Restart();
             Navigate("https://browse-tin.invalid/warm");
@@ -719,28 +1161,30 @@ namespace BrowseTIN
             Checks.Check(!(await profile.GetBrowserExtensionsAsync()).Any(item=>item.Id==ext.Id),"remove extension");
             Checks.Check(color.Contains("17, 23, 37"),"extension applied: "+color);
             Navigate("https://www.youtube.com/watch?v=browsetin-local-fixture");
+            FocusAddress();
+            address.Text="editing while navigating";
             var until=DateTime.UtcNow.AddSeconds(15);
             while ((active.Busy || active.Title!="Local test") && DateTime.UtcNow<until) await Task.Delay(10);
             Checks.Check(!active.Busy && active.Title=="Local test","synthetic watch page rendered");
-            prefs.LightVideo=false;
-            Checks.Check(await TestThumbnail(active.Web,"normal")=="\"loaded\"","normal thumbnail actually loads");
-            prefs.LightVideo=true;
-            Checks.Check(await TestThumbnail(active.Web,"light")=="\"skipped\"","light thumbnail actually skipped");
-            Checks.Check(active.SkippedThumbnails==1,"real skipped thumbnail counter");
-            prefs.LightVideo=false;
-            Checks.Check(await TestThumbnail(active.Web,"restored")=="\"loaded\"","thumbnail restored");
+            Checks.Check(address.Focused && address.Text=="editing while navigating","draft and address focus survive navigation completion");
+            FocusPage();
+            foreach(var kind in new[]{"vi","vi_webp","an_webp","sb"})
+                Checks.Check(await TestThumbnail(active.Web,kind+"/test/frame")=="\"loaded\"","watch image loads: "+kind);
+            await CheckPlayer();
             prefs.PrepareNextPage=true;
             NewTab(null);
             Checks.Check(reserve!=null,"explicit preparation with sites open");
             await reserve;
-            foreach(var live in tabs.Where(tab=>tab.Web!=null).ToArray()) CloseTab(live);
+            var websites=tabs.Where(tab=>tab.Web!=null).ToArray();
+            int beforeUnload=engine.Result.GetProcessInfos().Count;
+            Checks.Check(websites.All(UnloadTabCore) && websites.All(t=>t.Controller==null && t.Unloaded),"unload all inactive website controllers");
             Checks.Check(reserve==null && active.Home,"release spare with last website");
             await Task.Delay(1500);
             int processes;
             try { processes=engine.Result.GetProcessInfos().Count; }
             catch (Exception) { processes=-1; }
             return "WebView2   •   OK\r\nLocal HTML, cold: "+cold+" ms\r\nLocal HTML, preloaded: "+warm+
-                " ms\r\nMV3 CSS: "+color+"\r\nInstall, list, disable, enable, remove: OK\r\nWeb processes after closing sites: "+processes;
+                " ms\r\nMV3 CSS: "+color+"\r\nInstall, list, disable, enable, remove: OK\r\nWeb processes before and after unloading sites: "+beforeUnload+" -> "+processes;
         }
     }
 }

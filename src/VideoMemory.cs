@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.IO;
 using System.Threading.Tasks;
 using System.Web.Script.Serialization;
 using Microsoft.Web.WebView2.Core;
@@ -9,40 +8,6 @@ namespace BrowseTIN
 {
     internal sealed partial class Browser
     {
-        // Only thumbnails on YouTube watch pages. Never touch scripts, media,
-        // video segment URLs, ads, cookies, player requests or other sites.
-        internal static bool SkipVideoThumbnail(string page,string resource,CoreWebView2WebResourceContext context)
-        {
-            Uri p,r;
-            if (context!=CoreWebView2WebResourceContext.Image ||
-                !Uri.TryCreate(page,UriKind.Absolute,out p) ||
-                !Uri.TryCreate(resource,UriKind.Absolute,out r)) return false;
-            return p.Scheme=="https" && (p.Host=="www.youtube.com" || p.Host=="youtube.com" || p.Host=="m.youtube.com") &&
-                p.AbsolutePath=="/watch" && r.Scheme=="https" && r.Host=="i.ytimg.com" &&
-                (r.AbsolutePath.StartsWith("/vi/",StringComparison.Ordinal) ||
-                 r.AbsolutePath.StartsWith("/vi_webp/",StringComparison.Ordinal) ||
-                 r.AbsolutePath.StartsWith("/an_webp/",StringComparison.Ordinal));
-        }
-
-        void WireVideoMemory(Tab tab,CoreWebView2 web)
-        {
-            // A narrow, image-only filter avoids routing other requests through C#.
-            web.AddWebResourceRequestedFilter("https://i.ytimg.com/*",CoreWebView2WebResourceContext.Image);
-            web.WebResourceRequested += delegate(object sender,CoreWebView2WebResourceRequestedEventArgs e) {
-                if (!prefs.LightVideo || !SkipVideoThumbnail(tab.Url,e.Request.Uri,e.ResourceContext)) return;
-                e.Response=web.Environment.CreateWebResourceResponse(new MemoryStream(new byte[0]),204,
-                    "No Content","Cache-Control: no-store\r\nContent-Length: 0");
-                tab.SkippedThumbnails++;
-            };
-        }
-
-        void ToggleLightVideo()
-        {
-            prefs.LightVideo=!prefs.LightVideo;
-            Changed();
-            Notice(L.T("Настройка миниатюр изменена. Обновите страницу."));
-        }
-
         static async Task<long> ReadJavaScriptHeap(CoreWebView2 web)
         {
             string json=await web.CallDevToolsProtocolMethodAsync("Runtime.getHeapUsage","{}");

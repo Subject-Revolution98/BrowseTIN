@@ -7,15 +7,15 @@ namespace BrowseTIN
 {
     internal static class Art
     {
-        public static Color Accent=Color.FromArgb(255,133,151);
+        public static Color Accent=Color.FromArgb(114,228,206);
         static Color surface=Color.Black;
         public static void SetTheme(string accent,string tint)
         {
-            Accent=ThemeColors.Parse(accent,"#FF8597");
+            Accent=ThemeColors.Parse(accent,"#72E4CE");
             // Keep selection and status indicators legible with very dark choices.
-            if (Accent.GetBrightness()<.34f)
+            if (Accent.R*.299+Accent.G*.587+Accent.B*.114<147)
                 Accent=Color.FromArgb((Accent.R+255)/2,(Accent.G+255)/2,(Accent.B+255)/2);
-            surface=ThemeColors.Parse(tint,"#000000");
+            surface=ThemeColors.Parse(tint,"#192E55");
         }
         public static Color Gray(int v)
         {
@@ -24,6 +24,18 @@ namespace BrowseTIN
             float k=(91-v)/91f*.22f;
             return Color.FromArgb(Math.Min(255,v+(int)(surface.R*k)),
                 Math.Min(255,v+(int)(surface.G*k)),Math.Min(255,v+(int)(surface.B*k)));
+        }
+        public static Color Blend(Color a,Color b,float amount)
+        {
+            return Color.FromArgb((int)(a.R+(b.R-a.R)*amount),(int)(a.G+(b.G-a.G)*amount),(int)(a.B+(b.B-a.B)*amount));
+        }
+        public static void PaintBox(Graphics g,float x,float y,float w,float h,float r,Color fill,Color border)
+        {
+            using(var path=Shape(x,y,w,h,r))
+            {
+                using(var brush=new SolidBrush(fill)) g.FillPath(brush,path);
+                if(border.A>0) using(var pen=new Pen(border)) g.DrawPath(pen,path);
+            }
         }
         public static GraphicsPath Shape(float x, float y, float w, float h, float r)
         {
@@ -96,7 +108,7 @@ namespace BrowseTIN
             using (var right = new GraphicsPath())
             using (var font = new FontFamily("Arial Black"))
             using (var format=new StringFormat(StringFormat.GenericTypographic))
-            using (var pen = new Pen(Gray(243), 1.65f))
+            
             {
                 float x = 0;
                 foreach (char ch in "BrowseTIN")
@@ -113,8 +125,7 @@ namespace BrowseTIN
                 var bounds = RectangleF.Union(left.GetBounds(), right.GetBounds());
                 g.TranslateTransform(-bounds.X - bounds.Width/2, -bounds.Y);
                 g.FillPath(Brushes.White,left);
-                pen.LineJoin = LineJoin.Round;
-                g.DrawPath(pen,right);
+                using(var ink=new SolidBrush(Accent)) g.FillPath(ink,right);
             }
             g.Restore(saved);
         }
@@ -129,17 +140,38 @@ namespace BrowseTIN
         // All toolbar symbols are drawn on a 24-unit grid.
         public static void Icon(Graphics g, string key, float x, float y, float size, int value)
         {
+            Color inkColor=value<0?Accent:key=="youtube"?Color.FromArgb(255,98,115):
+                key=="telegram"?Color.FromArgb(92,192,255):key=="reddit"?Color.Coral:Gray(value);
             var saved = g.Save();
             g.TranslateTransform(x-size/2,y-size/2);
             g.ScaleTransform(size/24,size/24);
-            using (var p = new Pen(Gray(value),1.85f))
-            using (var b = new SolidBrush(Gray(value)))
+            using (var p = new Pen(inkColor,1.7f))
+            using (var b = new SolidBrush(inkColor))
             using (var dark = new SolidBrush(Gray(25)))
             {
                 p.StartCap = p.EndCap = LineCap.Round;
                 p.LineJoin = LineJoin.Round;
                 switch (key)
                 {
+                    case "grid":
+                        for(int i=0;i<4;i++) using(var path=Shape(3+i%2*11,3+i/2*11,7,7,2)) g.DrawPath(p,path);
+                        break;
+                    case "lock":
+                        g.DrawArc(p,6,2,12,13,180,180);
+                        using(var shape=Shape(4,10,16,12,3)) g.DrawPath(p,shape);
+                        g.FillEllipse(b,10.5f,14,3,3);
+                        break;
+                    case "warning":
+                        g.DrawPolygon(p,Points(12,2,23,21,1,21));
+                        g.DrawLine(p,12,8,12,14);
+                        g.FillEllipse(b,10.9f,16.5f,2.2f,2.2f);
+                        break;
+                    case "private":
+                        g.DrawArc(p,3,3,18,18,0,360);
+                        g.DrawLine(p,6,18,18,6);
+                        g.DrawEllipse(p,7,8,10,8);
+                        g.FillEllipse(b,10.4f,10.4f,3.2f,3.2f);
+                        break;
                     case "brand":
                         g.FillPolygon(b, Points(6,4,19,4,23,6,21,11,18,12,20,14,18,19,15,20,1,20,3.8f,13,10,13,8.5f,16.3f,14,16.3f,15,13.5f,10,13.5f,11,10.4f,16,10.4f,17,7.8f,4.5f,7.8f));
                         g.FillPolygon(b,Points(0,9,10,9,9,11.7f,4,11.7f));
@@ -173,7 +205,7 @@ namespace BrowseTIN
                         g.DrawLine(p,12,3,12,15); g.DrawLines(p,Points(7,10,12,15,17,10));
                         g.DrawLines(p,Points(4,16,4,20,20,20,20,16)); break;
                     case "menu":
-                        for (int i=6;i<=18;i+=6) g.DrawLine(p,3.5f,i,20.5f,i);break;
+                        for (int i=5;i<=19;i+=7) g.FillEllipse(b,i-1.6f,10.4f,3.2f,3.2f);break;
                     case "add":
                         g.DrawLine(p,12,4,12,20);g.DrawLine(p,4,12,20,12);break;
                     case "close":

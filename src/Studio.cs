@@ -10,7 +10,7 @@ namespace BrowseTIN
 {
     internal sealed partial class Browser
     {
-        enum Section { General, Home, Speed, Privacy, Notes, Extensions, Import, Feedback, About, Welcome }
+        enum Section { General, Home, Appearance, Speed, Privacy, Notes, Extensions, Import, Feedback, About, Welcome }
 
         void StudioPage(Section section)
         {
@@ -27,12 +27,13 @@ namespace BrowseTIN
             ApplyOptions();
             Flush();
             if (after!=null) Later(after);
-            else { FocusPage(); Ignite(); if (greeted) StartGreeting(); }
+            else { FocusPage(); Ignite(); if(greeted){StartGreeting();StartLaunch();} }
         }
 
         sealed class Tile : Button
         {
             public bool Bright, Selected, Switch, Checked, Rail, Picker, CenterText;
+            public int SymbolIndex=-1;
             public float Knob;
             public float Dpi;
             bool hot;
@@ -49,24 +50,26 @@ namespace BrowseTIN
             protected override void OnPaint(PaintEventArgs e)
             {
                 Graphics g=e.Graphics;
-                g.Clear(Rail?Art.Gray(8):Parent.BackColor);
+                g.Clear(Rail?Art.Gray(7):Parent.BackColor);
                 g.SmoothingMode=SmoothingMode.AntiAlias;
                 g.TextRenderingHint=System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
                 g.ScaleTransform(Dpi,Dpi);
                 float w=Width/Dpi, h=Height/Dpi;
-                int fill=Bright?(hot?208:244):Selected?46:hot?40:Switch?26:30;
+                Color fill=Bright?(hot?Art.Blend(Tail,Color.White,.22f):Tail):
+                    Selected?Art.Blend(Art.Gray(18),Tail,.15f):Art.Gray(hot?40:Switch?23:31);
                 if (!Rail || hot || Selected || (Focused && ShowFocusCues))
-                    Art.Box(g,1,1,w-2,h-2,9,fill,Focused && ShowFocusCues?155:Bright?-1:Selected?70:42);
+                    Art.PaintBox(g,1,1,w-2,h-2,11,fill,Focused && ShowFocusCues?Tail:Bright||Rail?Color.Transparent:Art.Gray(44));
+                if(Rail && SymbolIndex>=0) Art.Icon(g,new[]{"tune","home","moon","leaf","lock","grid","add","download","globe","brand"}[SymbolIndex],22,h/2,18,Selected?-1:182);
                 if (Picker) Art.Icon(g,"down",w-20,h/2,16,181);
                 if (Switch)
                 {
-                    Art.Box(g,w-56,h/2-10,40,20,10,(int)(68+Knob*171),-1);
+                    Art.PaintBox(g,w-56,h/2-10,40,20,10,Art.Blend(Art.Gray(67),Tail,Knob),Color.Transparent);
                     using(var ink=new SolidBrush(Art.Gray((int)(220-200*Knob))))
                         g.FillEllipse(ink,w-53+20*Knob,h/2-7,14,14);
                 }
-                if (Selected && Rail) using (var ink=new SolidBrush(Tail)) g.FillRectangle(ink,2,h/2-6,3,12);
-                float padding=CenterText && !Switch && !Picker && w<64 ? 3 : 14;
-                Art.Label(g,Text,padding,0,Math.Max(1,w-(Switch?82:Picker?48:2*padding)),h,14,
+                if (!Picker && !Switch && !Rail && !Bright && !CenterText && w>310) Art.Icon(g,"forward",w-26,h/2,16,hot?-1:165);
+                float padding=Picker && w<100?10:Rail?41:CenterText && !Switch && !Picker && w<64 ? 3 : 14;
+                Art.Label(g,Text,padding,0,Math.Max(1,w-(Switch?82:Picker?48:Rail?51:!Bright && !CenterText && w>310?51:2*padding)),h,14,
                     !Enabled?113:Bright?14:Selected?254:225,Bright||CenterText,Selected||Bright?"Segoe UI Semibold":"Segoe UI");
             }
         }
@@ -146,14 +149,14 @@ namespace BrowseTIN
                 g.SmoothingMode=SmoothingMode.AntiAlias;
                 g.TextRenderingHint=System.Drawing.Text.TextRenderingHint.ClearTypeGridFit;
                 g.ScaleTransform(d,d);
-                Art.Box(g,0,0,Side,High,0,8,-1);
+                Art.Box(g,0,0,Side,High,0,7,-1);
                 Art.Box(g,0,0,877,High-1,0,-1,65);
-                Art.Wordmark(g,Side/2,33,21);
-                Art.Label(g,"v"+Program.ReleaseName+"  /  Windows x64",24,High-54,185,28,12,137,false,"Consolas");
+                Art.Wordmark(g,Side/2,32,22);
+                Art.Label(g,"v"+Program.ReleaseName+"   ·   x64",24,High-54,185,28,12,137,false,"Consolas");
                 if (current==Section.Welcome) PaintWelcome(g);
             }
 
-            const int WelcomeDuration=1650;
+            const int WelcomeDuration=1050;
             long welcomeAt=-1;
             Bitmap welcomeStrip;
             void DropWelcome()
@@ -185,9 +188,13 @@ namespace BrowseTIN
                     {
                         plate.ScaleTransform(d,d);
                         plate.InterpolationMode=InterpolationMode.HighQualityBicubic;
-                        plate.DrawImage(image,new Rectangle(-100,0,510,340));
-                        Fade(plate,new RectangleF(0,0,Side,80),true,false);
-                        Fade(plate,new RectangleF(0,261,Side,79),false,false);
+                        plate.SmoothingMode=SmoothingMode.AntiAlias;
+                        plate.Clear(Art.Gray(7));
+                        using(var clip=Art.Shape(14,9,Side-28,320,22)) plate.SetClip(clip);
+                        plate.DrawImage(image,new Rectangle(-90,0,510,340));
+                        using(var tint=new SolidBrush(Color.FromArgb(32,Tail))) plate.FillRectangle(tint,0,0,Side,340);
+                        
+                        
                     }
                 }
                 var saved=g.Save();
@@ -203,15 +210,15 @@ namespace BrowseTIN
                         g.FillRectangle(solid,sweep+93,127,Math.Max(0,Side-sweep-92),340);
                     float glow=(float)Math.Pow(Math.Max(0,Math.Sin(Math.PI*(t-.33f)/.67f)),2);
                     if (glow>.01f)
-                        foreach(float x in new[]{28f,43f,125f,145f}) Halo(g,x,322,45,glow);
+                        foreach(float x in new[]{38f,53f,135f,155f}) Halo(g,x,322,45,glow);
                 }
                 g.Restore(saved);
                 Art.Label(g,L.T("Добро пожаловать!"),260+28*(1-entry),21,536,49,27,
                     (int)(86+166*entry),false,"Segoe UI Semibold");
-                if (t<1)
+                if (t<=1)
                 {
-                    using(var light=new Pen(Color.FromArgb((int)(240*Math.Sin(Math.PI*t)),Tail),2))
-                        g.DrawLine(light,262,74,262+296*entry,74);
+                    using(var light=new Pen(Color.FromArgb((int)(150+90*Math.Sin(Math.PI*t)),Tail),2))
+                        g.DrawLine(light,262,74,262+64*entry,74);
                 }
             }
 
@@ -341,7 +348,13 @@ namespace BrowseTIN
             Input Field(string label,string value,int length,Action<string> save)
             {
                 Caption(label,3,y,286,39,15,219);
-                var frame=Put(page,new Panel {BackColor=Art.Gray(36)},302,y+2,290,36);
+                var frame=Put(page,new Panel {BackColor=page.BackColor},302,y+2,290,36);
+                frame.Paint+=delegate(object sender,PaintEventArgs e) {
+                    e.Graphics.SmoothingMode=SmoothingMode.AntiAlias;
+                    Art.PaintBox(e.Graphics,1,1,frame.Width-2,frame.Height-2,P(10),Art.Gray(36),frame.ContainsFocus?Tail:Art.Gray(52));
+                };
+                frame.Enter+=delegate {frame.Invalidate();};
+                frame.Leave+=delegate {frame.Invalidate();};
                 var field=Put(frame,new Input(36,15,d){AccessibleName=label,MaxLength=length,Text=value},10,7,269,25);
                 field.TextChanged+=delegate { save(field.Text); b.Changed(); };
                 y+=49;
@@ -372,7 +385,7 @@ namespace BrowseTIN
                 SuspendLayout();
                 details.RemoveAll();
                 while(Controls.Count>0) Controls[0].Dispose();
-                string[] sections={L.T("Основные"),L.T("Новая вкладка"),L.T("Быстродействие"),L.T("Приватность"),L.T("Заметки"),
+                string[] sections={L.T("Основные"),L.T("Новая вкладка"),L.T("Оформление"),L.T("Быстродействие"),L.T("Приватность"),L.T("Заметки"),
                     L.T("Расширения"),L.T("Импорт данных"),L.T("Обратная связь"),L.T("О BrowseTIN"),L.T("Добро пожаловать!")};
                 Text=sections[(int)s]+"   ·   BrowseTIN";
                 Tile selectedNav=null;
@@ -381,8 +394,8 @@ namespace BrowseTIN
                     for (int i=0;i<(int)Section.Welcome;i++)
                     {
                         var key=(Section)i;
-                        var nav=Btn(this,sections[i],15,91+i*47,196,41,delegate { ShowPage(key); });
-                        nav.Rail=true;
+                        var nav=Btn(this,sections[i],15,78+i*45,196,40,delegate { ShowPage(key); });
+                        nav.Rail=true; nav.SymbolIndex=i;
                         nav.Selected=key==s;
                         if (nav.Selected) selectedNav=nav;
                     }
@@ -407,6 +420,7 @@ namespace BrowseTIN
                 {
                     case Section.General: case Section.Welcome: General(s==Section.Welcome); break;
                     case Section.Home: Home(); break;
+                    case Section.Appearance: Appearance();break;
                     case Section.Speed: Speed(); break;
                     case Section.Privacy: Privacy(); break;
                     case Section.Notes: Notes(); break;
@@ -430,7 +444,11 @@ namespace BrowseTIN
 
             void General(bool welcome)
             {
-                if (welcome) Hint(L.T("Настройте BrowseTIN под себя. Эти параметры всегда можно изменить."),2);
+                if (welcome)
+                {
+                    Caption(L.T("Настройте BrowseTIN под себя. Эти параметры всегда можно изменить."),3,y,Wide-6,40,14,186);
+                    y+=54;
+                }
                 Picker(L.T("Язык интерфейса"),L.Names,Array.IndexOf(L.Codes,p.Locale),delegate(int i) {
                     p.Locale=L.Codes[i];
                     L.Use(p.Locale);
@@ -448,10 +466,10 @@ namespace BrowseTIN
                         if (b.Animated) PlayWelcome();
                         else { welcomeAt=-1; Invalidate(); }
                     });
-                    Hint(L.T("Приветствие и подсветку фар можно повторить кнопкой под фото."));
+
                     Toggle(L.T("Показывать приветствие"),p.Greet,v=>p.Greet=v);
-                    Row(L.T("Выбрать виджеты"),delegate { b.ConfigureWidgets(this); });
-                    y+=20;
+                    Row(L.T("Виджеты на главной"),delegate { b.ConfigureWidgets(this,true); });
+                    y+=8;
                     Row(L.T("Перенести данные из другого браузера"),delegate {
                         p.Welcomed=true;
                         b.Changed();
@@ -459,19 +477,27 @@ namespace BrowseTIN
                     });
                     return;
                 }
+                if(!b.privateSession)
+                {
+                    Toggle(L.T("Восстанавливать вкладки"),p.RestoreSession,b.ToggleRestoreSession);
+                    Hint(L.T("До 40 страниц сохраняются в зашифрованных настройках. После запуска открываются только при выборе вкладки."),3);
+                }
                 int[] zoom=new[]{50,75,90,100,110,125,150,175,200,p.DefaultZoom}.Distinct().OrderBy(v=>v).ToArray();
                 Picker(L.T("Масштаб новых страниц"),zoom.Select(v=>v+"%").ToArray(),Array.IndexOf(zoom,p.DefaultZoom),
                     i=>p.DefaultZoom=zoom[i]);
+                Toggle(L.T("Медиапанель во вкладках"),!p.HidePlayer,v=>p.HidePlayer=!v);
                 Toggle(L.T("Запрашивать тёмную тему сайтов"),p.DarkSites,v=>p.DarkSites=v);
                 Toggle(L.T("Анимации"),b.MotionAllowed,b.SetMotion);
-                ColorSettings();
+                Row(L.T("Оформление"),delegate{ShowPage(Section.Appearance);});
                 if (!b.systemMotion) Hint(L.T("Эффекты можно включить только для BrowseTIN."),1);
                 y+=17;
                 Row(L.T("Повторить настройку первого запуска"),delegate { ShowPage(Section.Welcome); });
             }
             void Home()
             {
-                Row(L.T("Выбрать виджеты"),delegate { b.ConfigureWidgets(this); ShowPage(Section.Home); });
+                Row(L.T("Виджеты на главной"),delegate { b.ConfigureWidgets(this,true); ShowPage(Section.Home); });
+                Row(L.T("Мои раскладки")+"   ·   Ctrl + Alt + G",delegate{ExitTo(b.GridMenu);});
+                Hint(L.T("Верхние виджеты настраиваются отдельно от карточек."),1);
                 Toggle(L.T("Показывать приветствие"),p.Greet,v=>p.Greet=v);
                 Toggle(L.T("Часы и дата"),p.ShowClock,v=>p.ShowClock=v);
                 Toggle(L.T("Заметки"),p.ShowNotes,v=>p.ShowNotes=v);
@@ -508,9 +534,9 @@ namespace BrowseTIN
                     b.UpdateMemoryTargets();
                 });
                 Hint(L.T("WebView2 может выгружать часть памяти на диск. Видео и прокрутка могут замедлиться; снижение расхода не гарантируется."),3);
-                Toggle(L.T("YouTube: облегчённый просмотр"),p.LightVideo,v=>p.LightVideo=v);
-                Hint(L.T("На странице видео не загружаются миниатюры. Качество видео не меняется. Обновите страницу."),3);
                 Row(L.T("Освободить JS-память вкладки"),delegate { ExitTo(b.ReclaimPageMemory); });
+                Row(L.T("Выгрузить фоновые вкладки"),delegate { ExitTo(delegate { b.UnloadTabs(); }); });
+                Hint(L.T("Выгрузка закрывает движок фоновой страницы. При выборе вкладка загружается заново."),2);
                 int[] delays={15,60,300};
                 Picker(L.T("Сон через"),delays.Select(DelayName).ToArray(),Array.IndexOf(delays,p.SleepSeconds),
                     i=>p.SleepSeconds=delays[i]);
@@ -520,7 +546,12 @@ namespace BrowseTIN
             }
             void Privacy()
             {
-                Toggle(L.T("Записывать историю"),p.KeepHistory,v=>p.KeepHistory=v);
+                if(b.privateSession)
+                    Hint(L.T("Приватное окно не сохраняет историю BrowseTIN и использует отдельный InPrivate профиль. IP и DNS не скрываются."),3);
+                else Row(L.T("Приватное окно"),delegate { ExitTo(b.OpenPrivate); });
+                Toggle(L.T("Только HTTPS"),p.HttpsOnly,v=>p.HttpsOnly=v);
+                Hint(L.T("HTTP-адреса заменяются на HTTPS, а небезопасные переходы блокируются. Localhost разрешён. IP и DNS не скрываются."),3);
+                if(!b.privateSession) Toggle(L.T("Записывать историю"),p.KeepHistory,v=>p.KeepHistory=v);
                 int[] limits={150,500,5000};
                 Picker(L.T("Лимит новых записей истории"),limits.Select(v=>v.ToString()).ToArray(),Array.IndexOf(limits,p.HistorySize),
                     i=>p.HistorySize=limits[i]);
@@ -606,7 +637,7 @@ namespace BrowseTIN
                     Art.Wordmark(e.Graphics,Wide/2,34,36);
                 };
                 y=121;
-                Line(L.T("Версия"),Program.ReleaseName+"   /   r2   /   Windows x64");
+                Line(L.T("Версия"),Program.ReleaseName+"   /   Windows x64");
                 string runtime=RuntimeVersion();
                 Line("Microsoft Edge WebView2",runtime);
                 Line(L.T("Быстрый поиск"),"Ctrl + K");
