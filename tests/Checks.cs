@@ -162,7 +162,7 @@ namespace BrowseTIN
             Check(Community.Url("",0).Contains("Subject-Revolution98/BrowseTIN"),"default BrowseTIN repository");
             Check(Community.Url("https://github.com/Subject-Revolution98/BrowseTIN/releases/tag/v0.3.1",1).EndsWith("BrowseTIN/issues/new?template=bug.yml"),"release URL maps to repository");
             string draft=Community.IssueDraft("",true,"Topic & test","Step 1","Result");
-            Check(draft.Contains("title=Topic%20%26%20test") && draft.Contains("version=BrowseTIN%200.3.2beta2-r7") && draft.Contains("steps=Step%201") && draft.Contains("result=Result"),"pre-filled bug form");
+            Check(draft.Contains("title=Topic%20%26%20test") && draft.Contains("version=BrowseTIN%200.3.2&") && draft.Contains("steps=Step%201") && draft.Contains("result=Result"),"pre-filled bug form");
             Check(Community.IssueDraft("",false,"","a","b")==null,"require draft subject");
             Check(ThemeColors.Normalize("#ab00cd","#000000")=="#AB00CD" && ThemeColors.Normalize("red","#000000")=="#000000","validate saved theme colors");
             Check(ThemeColors.Hex(ThemeColors.Parse("#AA2277","#000000"))=="#AA2277","theme color roundtrip");

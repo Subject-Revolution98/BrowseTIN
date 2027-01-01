@@ -18,6 +18,18 @@ jobs:
       - name: Build and run Windows and WebView2 checks
         shell: powershell
         run: .\build.ps1 -Test -IdleTest -EngineTest
+      - name: Check Windows version and package metadata
+        shell: powershell
+        run: |
+          $info = (Get-Item -LiteralPath 'bin\BrowseTIN\BrowseTIN.exe').VersionInfo
+          $expected = [regex]::Match((Get-Content -LiteralPath 'src\Program.cs' -Raw), 'ReleaseName="([^"]+)"').Groups[1].Value
+          Write-Host "Product $($info.ProductVersion), file $($info.FileVersion), title $($info.FileDescription)"
+          if (!$expected -or $info.ProductVersion -ne $expected -or $info.FileDescription -ne "BrowseTIN $expected") {
+            throw 'Executable version does not match the application'
+          }
+          if ($expected -eq '0.3.2' -and $info.FileVersion -ne '0.3.2.0') { throw 'Unexpected file version' }
+          if (!(Get-Content 'bin\BrowseTIN\START.txt' -First 1 -Encoding UTF8).StartsWith("BrowseTIN $expected ")) { throw 'Wrong START.txt' }
+          Get-FileHash -LiteralPath 'bin\BrowseTIN\BrowseTIN.exe' -Algorithm SHA256 | ForEach-Object { Write-Host "EXE SHA256 $($_.Hash)" }
       - name: Save Windows x64 build
         uses: actions/upload-artifact@v7
         with:

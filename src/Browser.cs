@@ -117,7 +117,7 @@ namespace BrowseTIN
             Flush();
             if(dirty) { Notice(L.T("Не удалось прочитать сетевые настройки. Приватное окно не открыто.")); return; }
             // The preview window has a separate preferences file and single-instance mutex.
-            bool preview=Path.GetFileName(root.TrimEnd(Path.DirectorySeparatorChar))=="BrowseTIN-Preview-r7";
+            bool preview=Path.GetFileName(root.TrimEnd(Path.DirectorySeparatorChar))==Program.PreviewProfile;
             try { System.Diagnostics.Process.Start(Application.ExecutablePath,preview?"--private --preview":"--private"); }
             catch(Exception) { Notice(L.T("Не удалось открыть приватное окно.")); }
         }
